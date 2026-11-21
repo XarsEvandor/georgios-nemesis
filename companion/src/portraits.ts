@@ -7,12 +7,20 @@
  *
  * A scene's keeper is painted before their card exists: the job runs under a stand-in name and
  * is claimed by the person once Claude has written them; its images then move to their folder.
+ *
+ * When a batch is over (no portrait for FREE_AFTER_MS), the art server (ComfyUI, `comfy`) is
+ * asked to drop its models from the graphics card, so the GM's other programs get the memory
+ * back while Foundry stays open. A portrait within that time keeps the models loaded, so one
+ * card's pictures never wait for a reload between them.
  */
 
 import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { ArtRunner, PortraitFiles } from "./art";
+
+/** How long after the last portrait the art server's models are unloaded from the graphics card. */
+export const FREE_AFTER_MS = 90_000;
 
 export interface PortraitJob {
   id: string;
@@ -29,12 +37,25 @@ export interface PortraitJob {
   placedIn?: string;
 }
 
+export interface PortraitQueueOptions {
+  art: ArtRunner;
+  worldDir: (world: string) => string;
+  /** Georgios' launcher, asked to start the art server. */
+  launcher?: string;
+  /** The art server (ComfyUI); without it, models stay loaded until the server stops. */
+  comfy?: string;
+  freeAfterMs?: number;
+  log?: (line: string) => void;
+  fetch?: typeof fetch;
+}
+
 export class PortraitQueue {
   private readonly jobs = new Map<string, PortraitJob>();
   private chain: Promise<unknown> = Promise.resolve();
   private warming: Promise<void> | null = null;
+  private freeTimer: NodeJS.Timeout | null = null;
 
-  constructor(private readonly o: { art: ArtRunner; worldDir: (world: string) => string; launcher?: string }) {}
+  constructor(private readonly o: PortraitQueueOptions) {}
 
   get available(): boolean {
     return this.o.art.available();
@@ -50,6 +71,7 @@ export class PortraitQueue {
     this.jobs.set(job.id, job);
     const run = async () => {
       job.state = "running";
+      this.keepArtLoaded();
       try {
         await this.warm();
         const files: PortraitFiles = await this.o.art.portrait({ description, name: `nemesis-${world}-${person}`, seed }, (l) => {
@@ -75,6 +97,8 @@ export class PortraitQueue {
       } catch (e) {
         job.state = "failed";
         job.error = (e as Error).message;
+      } finally {
+        this.freeArtSoon();
       }
     };
     this.chain = this.chain.then(run, run);
@@ -135,6 +159,37 @@ export class PortraitQueue {
       }
     } catch {
       /* no launcher: artgen starts a private server for the run */
+    }
+  }
+
+  /** A portrait is about to run: the models stay where they are. */
+  private keepArtLoaded(): void {
+    if (this.freeTimer) clearTimeout(this.freeTimer);
+    this.freeTimer = null;
+  }
+
+  /** The last portrait of the batch is done: unload the models unless another one comes soon. */
+  private freeArtSoon(): void {
+    if (!this.o.comfy) return;
+    if ([...this.jobs.values()].some((j) => j.state === "queued" || j.state === "running")) return;
+    this.keepArtLoaded();
+    this.freeTimer = setTimeout(() => void this.freeArt(), this.o.freeAfterMs ?? FREE_AFTER_MS);
+    this.freeTimer.unref?.();
+  }
+
+  private async freeArt(): Promise<void> {
+    this.freeTimer = null;
+    const call = this.o.fetch ?? fetch;
+    try {
+      const res = await call(`${this.o.comfy}/free`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ unload_models: true, free_memory: true }),
+        signal: AbortSignal.timeout(3000),
+      });
+      this.o.log?.(res.ok ? "Art server: models unloaded from the graphics card until the next portrait." : `Art server: /free answered ${res.status}.`);
+    } catch {
+      /* no art server running: nothing to free */
     }
   }
 }
