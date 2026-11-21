@@ -12,6 +12,7 @@ import { castScene, personAt, postKey, protectedNames, rankOfKind, roleKey, type
 import type { ClaudeRunner } from "./claude";
 import { bodyOf, cultureOf, folkActorData, loadFolkBook, saveFolkBook, SEXES, writeBiology, writeCulture, type FolkBook, type FolkCulture } from "./folk";
 import { reshapePerson } from "./reshape";
+import { correctRecords, parseRules } from "./correct";
 import { generatePerson, loadSeedTables, writeUpPerson, type Rank } from "./generate";
 import { writeSketch, type Sketch } from "./sketch";
 import type { PortraitQueue } from "./portraits";
@@ -362,6 +363,21 @@ export class NemesisService {
           job.finally(() => this.keepers.delete(key)).catch(() => undefined);
         }
         return { ...(await job), existing: false };
+      }
+      case "nemesis.correct": {
+        // A misheard name or a wrong detail, fixed in every record (preview unless apply).
+        const store = await this.store(p.world);
+        const rules = parseRules(p.names, p.details);
+        const only = Array.isArray(p.only) ? p.only.map(String) : undefined;
+        const out = await correctRecords(store, rules, { apply: p.apply === true, only });
+        return { records: out.records, ...(p.apply === true ? { undo: out.undo } : {}) };
+      }
+      case "nemesis.restore": {
+        // Undo of a correction: the records exactly as they were (each still checked).
+        const store = await this.store(p.world);
+        const items = (Array.isArray(p.records) ? p.records : []).filter((x: any) => KINDS.includes(x?.kind) && x?.record?.id);
+        await store.putMany(items.map((x: any) => ({ kind: x.kind as Kind, record: x.record as NRecord })));
+        return { restored: items.length };
       }
       case "nemesis.reshape": {
         // Someone written in a body their species does not have: their body lines rewritten to their form.

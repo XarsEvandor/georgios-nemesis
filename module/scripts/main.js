@@ -398,8 +398,31 @@ Hooks.on("getSceneControlButtons", (controls) => {
   group.tools.georgiosNemesis = { name: "georgiosNemesis", title: "GN.Open", icon: "fa-solid fa-chess-king", order: 5, button: true, visible: true, onChange: () => openBoard() };
 });
 
+/** The Nemesis world this Foundry world plays in (the one its Map Maker scenes come from), or null. */
+async function currentWorld() {
+  const worlds = await rpc("nemesis.worlds");
+  const imported = active(MAP_MAKER) ? game.scenes.map((s) => s.getFlag(MAP_MAKER, "world")).filter(Boolean) : [];
+  return pickWorld(worlds, imported)?.id ?? null;
+}
+
+/**
+ * Corrections from another module (Georgios Scribbler's assistant): a misheard name or a wrong
+ * detail in every Nemesis record. Preview by default; apply: true writes them (only the records
+ * listed in `only`, "kind:id", when given) and returns `undo`, the records as they were.
+ */
+async function correct({ names = [], details = [], apply = false, only } = {}) {
+  const world = await currentWorld();
+  if (!world) return { world: null, records: [] };
+  return { world, ...(await rpc("nemesis.correct", { world, names, details, apply, ...(only ? { only } : {}) })) };
+}
+
+/** Undo of a correction: the records exactly as `correct` returned them. */
+async function restore({ world, records }) {
+  return rpc("nemesis.restore", { world, records });
+}
+
 Hooks.once("ready", () => {
-  game.modules.get(MODULE_ID).api = { openBoard, rpc };
+  game.modules.get(MODULE_ID).api = { openBoard, rpc, correct, restore };
   // People whose token had become their portrait get their species token back (once per world).
   restoreSpeciesTokens(rpc, (e) => e instanceof NotRunning).catch((e) => console.warn(`${MODULE_ID} | restoring species tokens`, e));
 });
