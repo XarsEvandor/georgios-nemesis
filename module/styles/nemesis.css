@@ -110,3 +110,16 @@
 .gn-sketch p { margin: 4px 0; line-height: 1.4; }
 .gn-sketch ul { margin: 2px 0 6px; }
 .gn-sketch-who { font-style: italic; opacity: 0.8; }
+
+/* The "Georgios' Modules" toolbar group: a lion (Lorc, game-icons.net, CC BY 3.0), in the toolbar's own colour.
+   Every Georgios module carries it, since whichever loads first makes the group. */
+#scene-controls .control.georgios-lion::before {
+  content: "";
+  display: block;
+  width: 1.1em;
+  height: 1.1em;
+  margin: auto;
+  background-color: currentColor;
+  -webkit-mask: url("../assets/lion.svg") center / contain no-repeat;
+  mask: url("../assets/lion.svg") center / contain no-repeat;
+}

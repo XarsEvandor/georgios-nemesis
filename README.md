@@ -85,3 +85,7 @@ npm install
 npm test
 npm run typecheck
 ```
+
+## Credits
+
+The lion on the "Georgios' Modules" toolbar group is by Lorc, from [game-icons.net](https://game-icons.net), under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).

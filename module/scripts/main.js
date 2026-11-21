@@ -392,7 +392,7 @@ Hooks.once("init", () => {
 Hooks.on("getSceneControlButtons", (controls) => {
   if (!game.user.isGM) return;
   const group = (controls.georgios ??= {
-    name: "georgios", title: "Georgios' Modules", icon: "fa-solid fa-dragon", visible: true, tools: {},
+    name: "georgios", title: "Georgios' Modules", icon: "georgios-lion", visible: true, tools: {},
     order: Math.max(0, ...Object.values(controls).map((c) => c.order ?? 0)) + 1,
   });
   group.tools.georgiosNemesis = { name: "georgiosNemesis", title: "GN.Open", icon: "fa-solid fa-chess-king", order: 5, button: true, visible: true, onChange: () => openBoard() };
