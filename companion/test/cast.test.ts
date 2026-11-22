@@ -34,7 +34,7 @@ const YOTUNN: FolkCulture = {
 function villagerCard(over: Partial<Card> = {}): Card {
   return {
     name: "Claude Picked This", species: "lizardfolk", look: "A grey-scaled lizardfolk with ink-stained claws.", role: "alchemist", personality: "Careful.",
-    wants: ["a quiet shop"], fears: ["the watch"], beliefs: ["Salt keeps"], worldview: "Everything dissolves in the right water.", toughness: "average",
+    wants: ["a quiet shop"], fears: ["the watch"], beliefs: ["Salt keeps"], worldview: "Everything dissolves in the right water.", toughness: "average", abilities: ["int", "dex", "wis", "con", "cha", "str"],
     spheres: [{ sphere: "Matter", rating: 2 }],
     tricks: [{ name: "Sudden Brine", sphere: "Matter", size: "Personal", text: "Her scales sweat brine.", vsMages: "Personal: it changes her, not them." }],
     attacks: [{ name: "Pestle", kind: "melee", damageType: "bludgeoning", text: "A heavy stone pestle." }],

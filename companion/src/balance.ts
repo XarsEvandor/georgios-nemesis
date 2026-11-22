@@ -34,7 +34,8 @@ export interface RankKit {
   legendary: { actions: number; resistances: number };
   /** Number of proficient saving throws and the size of the bonus they get. */
   saves: { count: number; bonus: number };
-  scores: { prime: number; second: number; rest: number };
+  /** Six ability scores, strongest first; the card's ability order says which ability gets which. */
+  scores: [number, number, number, number, number, number];
   spheres: { count: [number, number]; max: number };
   tricks: [number, number];
   mayBeDynamicOnly: boolean;
@@ -55,13 +56,13 @@ export interface RankKit {
  *   Caelia's 10% detonations and above all dynamic-magic hazards (TRICK_DAMAGE).
  */
 export const KITS: Record<Rank, Omit<RankKit, "rank" | "hp">> = {
-  villager: { cr: 5, ac: 15, toHit: 10, attacksPerRound: 1, damagePerRound: 20, dc: 16, powers: 0, powerDamage: 0, recharge: 6, legendary: { actions: 0, resistances: 0 }, saves: { count: 1, bonus: 6 }, scores: { prime: 16, second: 14, rest: 10 }, spheres: { count: [1, 1], max: 2 }, tricks: [1, 1], mayBeDynamicOnly: false },
-  soldier: { cr: 9, ac: 18, toHit: 13, attacksPerRound: 2, damagePerRound: 45, dc: 19, powers: 1, powerDamage: 35, recharge: 6, legendary: { actions: 0, resistances: 0 }, saves: { count: 2, bonus: 8 }, scores: { prime: 18, second: 16, rest: 11 }, spheres: { count: [1, 2], max: 2 }, tricks: [2, 2], mayBeDynamicOnly: false },
-  veteran: { cr: 13, ac: 20, toHit: 16, attacksPerRound: 2, damagePerRound: 75, dc: 22, powers: 1, powerDamage: 55, recharge: 5, legendary: { actions: 0, resistances: 1 }, saves: { count: 2, bonus: 10 }, scores: { prime: 20, second: 18, rest: 12 }, spheres: { count: [2, 2], max: 3 }, tricks: [3, 3], mayBeDynamicOnly: false },
-  captain: { cr: 17, ac: 22, toHit: 19, attacksPerRound: 3, damagePerRound: 110, dc: 25, powers: 2, powerDamage: 80, recharge: 5, legendary: { actions: 1, resistances: 1 }, saves: { count: 3, bonus: 12 }, scores: { prime: 22, second: 20, rest: 13 }, spheres: { count: [2, 3], max: 3 }, tricks: [3, 4], mayBeDynamicOnly: false },
-  general: { cr: 22, ac: 24, toHit: 22, attacksPerRound: 3, damagePerRound: 150, dc: 28, powers: 2, powerDamage: 110, recharge: 5, legendary: { actions: 2, resistances: 2 }, saves: { count: 4, bonus: 14 }, scores: { prime: 26, second: 22, rest: 14 }, spheres: { count: [3, 3], max: 4 }, tricks: [3, 4], mayBeDynamicOnly: false },
-  archmage: { cr: 26, ac: 22, toHit: 20, attacksPerRound: 2, damagePerRound: 100, dc: 30, powers: 2, powerDamage: 120, recharge: 5, legendary: { actions: 3, resistances: 3 }, saves: { count: 4, bonus: 16 }, scores: { prime: 28, second: 22, rest: 14 }, spheres: { count: [3, 4], max: 5 }, tricks: [4, 4], mayBeDynamicOnly: true },
-  monarch: { cr: 26, ac: 25, toHit: 22, attacksPerRound: 3, damagePerRound: 160, dc: 28, powers: 2, powerDamage: 110, recharge: 5, legendary: { actions: 3, resistances: 3 }, saves: { count: 4, bonus: 15 }, scores: { prime: 26, second: 24, rest: 16 }, spheres: { count: [2, 3], max: 4 }, tricks: [3, 4], mayBeDynamicOnly: false },
+  villager: { cr: 5, ac: 15, toHit: 10, attacksPerRound: 1, damagePerRound: 20, dc: 16, powers: 0, powerDamage: 0, recharge: 6, legendary: { actions: 0, resistances: 0 }, saves: { count: 1, bonus: 6 }, scores: [16, 14, 12, 10, 10, 8], spheres: { count: [1, 1], max: 2 }, tricks: [1, 1], mayBeDynamicOnly: false },
+  soldier: { cr: 9, ac: 18, toHit: 13, attacksPerRound: 2, damagePerRound: 45, dc: 19, powers: 1, powerDamage: 35, recharge: 6, legendary: { actions: 0, resistances: 0 }, saves: { count: 2, bonus: 8 }, scores: [18, 16, 13, 11, 11, 9], spheres: { count: [1, 2], max: 2 }, tricks: [2, 2], mayBeDynamicOnly: false },
+  veteran: { cr: 13, ac: 20, toHit: 16, attacksPerRound: 2, damagePerRound: 75, dc: 22, powers: 1, powerDamage: 55, recharge: 5, legendary: { actions: 0, resistances: 1 }, saves: { count: 2, bonus: 10 }, scores: [20, 18, 14, 12, 12, 10], spheres: { count: [2, 2], max: 3 }, tricks: [3, 3], mayBeDynamicOnly: false },
+  captain: { cr: 17, ac: 22, toHit: 19, attacksPerRound: 3, damagePerRound: 110, dc: 25, powers: 2, powerDamage: 80, recharge: 5, legendary: { actions: 1, resistances: 1 }, saves: { count: 3, bonus: 12 }, scores: [22, 20, 15, 13, 13, 11], spheres: { count: [2, 3], max: 3 }, tricks: [3, 4], mayBeDynamicOnly: false },
+  general: { cr: 22, ac: 24, toHit: 22, attacksPerRound: 3, damagePerRound: 150, dc: 28, powers: 2, powerDamage: 110, recharge: 5, legendary: { actions: 2, resistances: 2 }, saves: { count: 4, bonus: 14 }, scores: [26, 22, 16, 14, 14, 12], spheres: { count: [3, 3], max: 4 }, tricks: [3, 4], mayBeDynamicOnly: false },
+  archmage: { cr: 26, ac: 22, toHit: 20, attacksPerRound: 2, damagePerRound: 100, dc: 30, powers: 2, powerDamage: 120, recharge: 5, legendary: { actions: 3, resistances: 3 }, saves: { count: 4, bonus: 16 }, scores: [28, 22, 16, 14, 14, 12], spheres: { count: [3, 4], max: 5 }, tricks: [4, 4], mayBeDynamicOnly: true },
+  monarch: { cr: 26, ac: 25, toHit: 22, attacksPerRound: 3, damagePerRound: 160, dc: 28, powers: 2, powerDamage: 110, recharge: 5, legendary: { actions: 3, resistances: 3 }, saves: { count: 4, bonus: 15 }, scores: [26, 24, 18, 16, 16, 14], spheres: { count: [2, 3], max: 4 }, tricks: [3, 4], mayBeDynamicOnly: false },
 };
 
 /**
@@ -128,20 +129,31 @@ export function speedOf(species: string): StatBlock["speed"] {
 
 const ABILITIES: Ability[] = ["str", "dex", "con", "int", "wis", "cha"];
 
+/**
+ * Their six abilities, strongest first: the card's order when it names each once; otherwise read
+ * off how they fight (a weaponless caster leads with Intelligence and Wisdom, an archer with
+ * Dexterity, anyone else with Strength and Constitution).
+ */
+export function abilityOrder(card: Pick<Card, "attacks"> & { abilities?: Ability[] }): Ability[] {
+  const given = card.abilities ?? [];
+  if (given.length === 6 && ABILITIES.every((a) => given.includes(a))) return [...given];
+  if (card.attacks.length === 0) return ["int", "wis", "con", "cha", "dex", "str"];
+  if (card.attacks.every((a) => a.kind === "ranged")) return ["dex", "con", "wis", "str", "int", "cha"];
+  return ["str", "con", "dex", "wis", "cha", "int"];
+}
+
 /** The stat block for a card at a rank. `rand` decides where in the HP band they fall. */
 export function buildStatBlock(card: Card, kit: RankKit, rand: () => number): StatBlock {
   const [lo, hi] = kit.hp;
   const third = (hi - lo) / 3;
   const start = lo + third * (card.toughness === "frail" ? 0 : card.toughness === "hardy" ? 2 : 1);
   const hp = Math.round((start + rand() * third) / 10) * 10;
-  const ranged = card.attacks.length > 0 && card.attacks.every((a) => a.kind === "ranged");
-  const caster = card.attacks.length === 0;
-  const prime: Ability = caster ? "int" : ranged ? "dex" : "str";
-  const second: Ability = caster ? "wis" : "con";
-  const scores = Object.fromEntries(ABILITIES.map((a) => [a, a === prime ? kit.scores.prime : a === second ? kit.scores.second : kit.scores.rest])) as Record<Ability, number>;
+  // The kit's six scores land in the card's ability order; the proficient saves are the first of them.
+  const order = abilityOrder(card);
+  const scores = Object.fromEntries(order.map((a, i) => [a, kit.scores[i]])) as Record<Ability, number>;
   // Everyone who lives through Ogeia is tough: Constitution is never a dump stat.
-  if (second !== "con") scores.con = Math.max(scores.con, kit.scores.second);
-  const saves = [...ABILITIES].sort((a, b) => scores[b] - scores[a]).slice(0, kit.saves.count);
+  scores.con = Math.max(scores.con, kit.scores[1]);
+  const saves = order.slice(0, kit.saves.count);
   const perAttack = kit.damagePerRound / Math.max(1, kit.attacksPerRound);
   const attacks: StatAttack[] = card.attacks.map((a) => ({
     name: a.name, kind: a.kind, damageType: a.damageType, toHit: kit.toHit,

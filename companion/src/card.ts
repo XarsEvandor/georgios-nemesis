@@ -8,6 +8,7 @@
  */
 
 import { SIZES, SPHERES } from "./schema";
+import type { Ability } from "./actor";
 import type { RankKit } from "./balance";
 
 export const DAMAGE_TYPES = ["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison", "psychic", "radiant", "slashing", "thunder"] as const;
@@ -29,6 +30,8 @@ export interface Card {
   beliefs: string[];
   worldview: string;
   toughness: "frail" | "average" | "hardy";
+  /** Their six abilities, strongest first, each once; the balance table's scores land in this order. */
+  abilities: Ability[];
   spheres: Array<{ sphere: (typeof SPHERES)[number]; rating: number }>;
   tricks: Array<{ name: string; sphere: (typeof SPHERES)[number]; size: (typeof SIZES)[number]; text: string; vsMages: string }>;
   attacks: Array<{ name: string; kind: "melee" | "ranged"; damageType: (typeof DAMAGE_TYPES)[number]; text: string }>;
@@ -56,7 +59,7 @@ const strs = (description: string) => ({ type: "array", items: { type: "string" 
 export const CARD_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["name", "species", "sex", "look", "role", "personality", "wants", "fears", "beliefs", "worldview", "toughness", "spheres", "tricks", "attacks", "powers", "resistances", "combatStyle", "strength", "weakness", "art", "notes"],
+  required: ["name", "species", "sex", "look", "role", "personality", "wants", "fears", "beliefs", "worldview", "toughness", "abilities", "spheres", "tricks", "attacks", "powers", "resistances", "combatStyle", "strength", "weakness", "art", "notes"],
   properties: {
     name: str("Personal name, in the style of the faction's culture; a title may follow"),
     aliases: strs("Other names people use: epithets, titles, nicknames"),
@@ -70,6 +73,7 @@ export const CARD_SCHEMA = {
     beliefs: strs("One to three things they hold true, including about the Lord"),
     worldview: str("How they believe their magic works (their paradigm), one sentence; every trick must fit it"),
     toughness: { enum: ["frail", "average", "hardy"], description: "How tough their kind is within their rank: a troll is hardy, a goblin frail" },
+    abilities: { type: "array", items: { enum: [...SAVES] }, maxItems: 6, description: "Their six abilities (str, dex, con, int, wis, cha) from strongest to weakest, each once. Fit the person: a brute leads with str, an archer or a sneak with dex, a scholar or an artificer with int, a priest or a tracker with wis, a courtier or a demagogue with cha. A caster who fights without weapons never leads with str" },
     spheres: { type: "array", items: { type: "object", additionalProperties: false, required: ["sphere", "rating"], properties: { sphere: { enum: [...SPHERES] }, rating: { type: "integer", description: "1 to 5, within the rank's limit" } } } },
     tricks: {
       type: "array",
@@ -196,6 +200,8 @@ export function cardProblems(card: Card, kit: RankKit): string[] {
     else if (rating < (needs[t.size] ?? 9)) errs.push(`tricks: "${t.name}" is ${t.size}, but ${t.sphere} ${rating} reaches ${rating >= 5 ? "Cataclysm" : rating === 4 ? "Environment" : rating === 3 ? "Area" : "Personal"} at most`);
     if (!t.vsMages?.trim()) errs.push(`tricks: "${t.name}" must say how it reaches a mage through the world`);
   }
+  const abl = card.abilities ?? [];
+  if (abl.length !== 6 || SAVES.some((a) => !abl.includes(a))) errs.push("abilities: list str, dex, con, int, wis and cha once each, strongest first");
   const dynamicOnly = card.attacks.length === 0 && card.powers.length === 0;
   if (!dynamicOnly || !kit.mayBeDynamicOnly) {
     if (card.attacks.length < 1 || card.attacks.length > 3) errs.push(`attacks: one to three attacks, not ${card.attacks.length}`);

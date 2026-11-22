@@ -18,7 +18,7 @@ function card(over: Partial<Card> = {}): Card {
   return {
     name: "Vorga Ironhorn", aliases: ["the Tidewall"], species: "minotaur", look: "A broad minotaur with salt-crusted horns and a harbour-chain across his chest.",
     role: "Captain of the Zugkatil harbour watch", personality: "Patient, then sudden.", wants: ["Dinargart's harbour"], fears: ["the Institute's walkers"], beliefs: ["The Lord gave March its law"],
-    worldview: "Iron remembers the shape it was given.", toughness: "hardy",
+    worldview: "Iron remembers the shape it was given.", toughness: "hardy", abilities: ["str", "con", "wis", "cha", "dex", "int"],
     spheres: [{ sphere: "Matter", rating: 3 }, { sphere: "Forces", rating: 2 }],
     tricks: [
       { name: "Chain Tide", sphere: "Matter", size: "Area", text: "Harbour chains rise and lash.", vsMages: "The chains wrap the deck under them and drag them down." },
@@ -92,7 +92,21 @@ describe("balance", () => {
     expect(Math.abs(average(s.attacks[0]!.dice) * kit.attacksPerRound - kit.damagePerRound)).toBeLessThanOrEqual(4);
     expect(s.powers[0]).toMatchObject({ name: "Bellow", dc: kit.dc, save: "wis", recharge: kit.recharge });
     expect(s.legendary).toEqual(kit.legendary);
-    expect(s.scores.str).toBe(kit.scores.prime);
+    expect(s.scores).toEqual({ str: 22, con: 20, wis: 15, cha: 13, dex: 13, int: 11 });
+    expect(s.saves).toEqual(["str", "con", "wis"]);
+  });
+
+  it("lays the scores in the card's ability order, and reads the order off the fight when the card has none", () => {
+    const kit = kitFor("soldier");
+    const sneak = buildStatBlock(card({ abilities: ["dex", "cha", "wis", "int", "str", "con"] }), kit, rng(1));
+    expect(sneak.scores).toEqual({ dex: 18, cha: 16, wis: 13, int: 11, str: 11, con: 16 });
+    expect(sneak.saves).toEqual(["dex", "cha"]);
+    const caster = buildStatBlock(card({ abilities: [], attacks: [], powers: [] }), kit, rng(1));
+    expect(caster.scores).toEqual({ int: 18, wis: 16, con: 16, cha: 11, dex: 11, str: 9 });
+    expect(caster.saves).toEqual(["int", "wis"]);
+    const archer = buildStatBlock(card({ abilities: [], attacks: [{ name: "Bow", kind: "ranged", damageType: "piercing", text: "x" }] }), kit, rng(1));
+    expect(archer.scores.dex).toBe(18);
+    expect(archer.saves).toEqual(["dex", "con"]);
   });
 });
 
@@ -116,6 +130,7 @@ describe("card rules", () => {
     ]);
     const tooBig = card({ tricks: [...card().tricks.slice(1), { name: "Harbour Heave", sphere: "Matter", size: "Environment", text: "x", vsMages: "the quay buckles" }] });
     expect(cardProblems(tooBig, kit)).toEqual(['tricks: "Harbour Heave" is Environment, but Matter 3 reaches Area at most']);
+    expect(cardProblems(card({ abilities: ["str", "str", "con", "int", "wis", "cha"] }), kit)).toEqual(["abilities: list str, dex, con, int, wis and cha once each, strongest first"]);
   });
 });
 
