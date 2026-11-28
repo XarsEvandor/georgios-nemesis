@@ -10,6 +10,7 @@ import { actorData } from "./actor";
 import { buildBoard } from "./board";
 import { castScene, personAt, postKey, protectedNames, rankOfKind, roleKey, type Post } from "./cast";
 import type { ClaudeRunner } from "./claude";
+import { fightActorData, fightVersion, isFightKind, writeFightBook } from "./fight";
 import { bodyOf, cultureOf, folkActorData, loadFolkBook, saveFolkBook, SEXES, writeBiology, writeCulture, type FolkBook, type FolkCulture } from "./folk";
 import { reshapePerson } from "./reshape";
 import { correctRecords, parseRules } from "./correct";
@@ -52,6 +53,8 @@ export class NemesisService {
   private readonly stores = new Map<string, NemesisStore>();
   /** Folk books being written, by world (one at a time per world). */
   private readonly folkWrites = new Map<string, Promise<FolkBook>>();
+  /** Fight books being written, by world (one at a time per world). */
+  private readonly fightWrites = new Map<string, Promise<FolkBook>>();
   /** Townsfolk being written, by world and place, so two looks at a scene write them once. */
   private readonly keepers = new Map<string, Promise<{ person: NRecord; actor: unknown; job?: string }>>();
   /** Sketches of townsfolk whose full card is not written yet, by world and place. */
@@ -81,6 +84,36 @@ export class NemesisService {
     for (const [c, f] of written) fresh.cultures[c] = f;
     await saveFolkBook(dir, fresh);
     return fresh;
+  }
+
+  /**
+   * Writes the fight book of these cultures (how each kind of townsperson fights) into the folk
+   * book: the missing ones, or all again with rebuild. One Claude call per culture, in parallel,
+   * one write at a time per world. Returns the book.
+   */
+  async addFightBook(world: string, cultures: string[], o: { rebuild?: boolean } = {}): Promise<FolkBook> {
+    const claude = this.deps.claude;
+    if (!claude) throw new Error("this companion cannot reach Claude, so it cannot write the fight book");
+    const dir = this.worldDir(world);
+    const pending = this.fightWrites.get(world);
+    if (pending) await pending.catch(() => undefined);
+    const job = (async () => {
+      const book = await loadFolkBook(dir);
+      if (!book) throw new Error(`no folk book for ${world} yet`);
+      const lore = await this.lore(world);
+      const todo = cultures.filter((c) => book.cultures[c] && (o.rebuild || !book.cultures[c]!.fight));
+      const written = await Promise.all(todo.map(async (c) => [c, await writeFightBook({ claude, culture: c, folk: book.cultures[c]!, lore, model: this.deps.model })] as const));
+      const fresh = (await loadFolkBook(dir))!;
+      for (const [c, f] of written) if (fresh.cultures[c]) fresh.cultures[c]!.fight = f;
+      if (written.length) await saveFolkBook(dir, fresh);
+      return fresh;
+    })();
+    this.fightWrites.set(world, job);
+    try {
+      return await job;
+    } finally {
+      if (this.fightWrites.get(world) === job) this.fightWrites.delete(world);
+    }
   }
 
   /** A culture's folk from the folk book on disk (no Claude), when there is one. */
@@ -235,17 +268,30 @@ export class NemesisService {
         // Names the table knows: Nemesis' people and, from Foundry, the Scribbler's entries.
         const persons = store.list("persons");
         const known = protectedNames(persons, (Array.isArray(p.known) ? p.known : []).slice(0, 2000).map((s: unknown) => String(s).slice(0, 120)));
+        // The culture's fight book, the first time: written in the background (a minute or two), so this
+        // look gives the plain sheets and the next one the culture's own.
+        if (!book.cultures[culture]!.fight && this.deps.claude && !this.fightWrites.has(p.world)) {
+          this.addFightBook(p.world, [culture]).catch((e) => console.warn(`Nemesis: the ${culture} fight book was not written: ${e.message}`));
+        }
+        const fight = book.cultures[culture]!.fight;
         return {
-          town, faction: faction?.id, culture,
+          town, faction: faction?.id, culture, ...(fight ? { fightV: fightVersion(fight) } : {}),
           people: castScene({ culture, folk: book.cultures[culture]!, town: town.id, place, scene: String(p.scene ?? ""), people, persons, known }),
         };
       }
       case "nemesis.folkActors": {
-        // The shared actors of background townsfolk: [{ culture, species, rank }] -> { key: actor data }.
+        // The shared actors of background townsfolk: [{ culture, species, rank, kind }] -> { key: actor data }.
+        // Of a species and kind when the culture has a fight book, else of a species and rank.
         const book = (await loadFolkBook(this.worldDir(p.world))) ?? { cultures: {} };
         const out: Record<string, unknown> = {};
         for (const w of (Array.isArray(p.wants) ? p.wants : []).slice(0, 100)) {
-          const species = book.cultures[String(w?.culture)]?.species.find((s) => s.name === String(w?.species));
+          const culture = book.cultures[String(w?.culture)];
+          const species = culture?.species.find((s) => s.name === String(w?.species));
+          if (species && culture?.fight && isFightKind(w?.kind)) {
+            const a = fightActorData({ world: p.world, culture: String(w.culture), book: culture.fight, species, kind: w.kind });
+            out[a.flags["georgios-nemesis"].folk] = a;
+            continue;
+          }
           const rank = String(w?.rank) as Rank;
           if (!species || !RANKS.includes(rank as (typeof RANKS)[number]) || rank === ("unranked" as Rank)) continue;
           const a = folkActorData({ world: p.world, culture: String(w.culture), species, rank });

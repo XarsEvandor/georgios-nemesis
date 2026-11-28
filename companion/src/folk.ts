@@ -13,6 +13,7 @@ import { actorData } from "./actor";
 import { buildStatBlock, kitFor, type Rank } from "./balance";
 import type { Card } from "./card";
 import type { ClaudeRunner } from "./claude";
+import type { FightBook } from "./fight";
 import { slug } from "./import";
 import { FOLK_TOKENS, tokenPath } from "./tokens";
 import type { WorldLore } from "./world";
@@ -117,6 +118,8 @@ export function bodyFacts(b: Body): string[] {
 export interface FolkCulture {
   species: FolkSpecies[];
   manners: string[];
+  /** How each kind of townsperson fights (fight.ts), once Claude has written it. */
+  fight?: FightBook;
 }
 
 export interface FolkBook {

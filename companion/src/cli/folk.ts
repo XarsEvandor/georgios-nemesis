@@ -6,6 +6,10 @@
  * time, or again.
  *   --biology   add the biology (sexes and forms, lifespans, limits) to cultures written without it
  *               (with --rebuild: write it again). The names and species stay as they are.
+ *   --fight     add the fight book (how each kind of townsperson fights: attacks, a trait, a power from
+ *               the soldier rank up, style, when they break; each species' weapon and trait) to cultures
+ *               without one (with --rebuild: write it again). The companion also writes it by itself the
+ *               first time a scene of that culture is cast.
  * Env: NEMESIS_DATA, NEMESIS_MODEL (opus), NEMESIS_CLAUDE.
  */
 
@@ -17,9 +21,9 @@ import { ClaudeCli } from "../claude";
 import { cultureOf, folkFile, loadFolkBook, saveFolkBook, type FolkBook } from "../folk";
 import { NemesisService } from "../service";
 
-const { values } = parseArgs({ options: { world: { type: "string" }, rebuild: { type: "boolean" }, biology: { type: "boolean" }, culture: { type: "string", multiple: true } } });
+const { values } = parseArgs({ options: { world: { type: "string" }, rebuild: { type: "boolean" }, biology: { type: "boolean" }, fight: { type: "boolean" }, culture: { type: "string", multiple: true } } });
 if (!values.world) {
-  console.error("usage: npm run folk -- --world <id> [--biology] [--rebuild] [--culture <name> ...]");
+  console.error("usage: npm run folk -- --world <id> [--biology | --fight] [--rebuild] [--culture <name> ...]");
   process.exit(1);
 }
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -52,6 +56,26 @@ function table(book: FolkBook) {
   }
 }
 
+if (values.fight) {
+  await copyFile(folkFile(dir), `${folkFile(dir)}.before-fight-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}`);
+  console.log(`Writing the fight book of ${wanted.join(", ")} (one Claude call each, in parallel)...`);
+  const book = await service.addFightBook(world, wanted, { rebuild: values.rebuild });
+  for (const c of wanted) {
+    const f = book.cultures[c]?.fight;
+    if (!f) {
+      console.log(`\n${c}: no fight book`);
+      continue;
+    }
+    console.log(`\n${c}`);
+    for (const [k, x] of Object.entries(f.kinds)) {
+      console.log(`  ${k} = "${x!.called}": ${x!.attacks.map((a) => `${a.name} (${a.damageType})`).join(", ")}${x!.power ? `; power ${x!.power.name} (${x!.power.save} ${x!.power.effect})` : ""}`);
+      console.log(`      ${x!.trait.when} ${x!.trait.name}: ${x!.trait.text}\n      style: ${x!.style}\n      breaks: ${x!.breaks}`);
+    }
+    for (const [s, x] of Object.entries(f.species)) console.log(`  ${s}: ${x.natural.damageType === "none" ? "no weapon" : `${x.natural.name} (${x.natural.damageType})`}; ${x.trait.when} ${x.trait.name}: ${x.trait.text}`);
+  }
+  console.log(`\nDone in ${Math.round((Date.now() - started) / 1000)} s: ${folkFile(dir)}`);
+  process.exit(0);
+}
 if (values.biology) {
   // The book as it was, beside it, before Claude adds to it.
   await copyFile(folkFile(dir), `${folkFile(dir)}.before-biology-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}`);

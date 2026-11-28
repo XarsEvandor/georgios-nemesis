@@ -128,21 +128,42 @@ async function worldFor(mapWorld) {
   return pickWorld(worlds, game.scenes.map((s) => s.getFlag(MAP_MAKER, "world")).filter(Boolean))?.id;
 }
 
-/** The shared actors of background townsfolk (one per species and rank), made once. */
-function folkActors(world, culture, rows) {
+/**
+ * The shared actors of background townsfolk (one per species and kind once the culture has a fight
+ * book, else per species and rank), made once. fightV marks the fight book they come from: when the
+ * GM edits or rewrites it, an older actor gets its new sheet in place (tokens keep pointing at it).
+ */
+export function folkActors(world, culture, rows, fightV) {
   const job = actorChain.then(async () => {
     const out = new Map();
     const wants = [];
+    const stale = new Map();
     for (const r of rows) {
       if (out.has(r.actorKey) || wants.some((w) => w.key === r.actorKey)) continue;
       const have = game.actors.find((a) => a.getFlag(MODULE_ID, "folk") === r.actorKey && a.getFlag(MODULE_ID, "world") === world);
-      if (have) out.set(r.actorKey, have);
-      else wants.push({ key: r.actorKey, culture, species: r.folk.species, rank: r.rank });
+      const old = have && fightV && have.getFlag(MODULE_ID, "kind") && have.getFlag(MODULE_ID, "v") !== fightV;
+      if (have && !old) out.set(r.actorKey, have);
+      else {
+        if (old) stale.set(r.actorKey, have);
+        wants.push({ key: r.actorKey, culture, species: r.folk.species, rank: r.rank, kind: r.kind });
+      }
     }
     if (wants.length) {
       const data = await api.rpc("nemesis.folkActors", { world, wants });
       const dir = await folder("Actor", api.t("Townsfolk"), await folder("Actor", ROOT));
-      for (const [key, d] of Object.entries(data)) out.set(key, await Actor.create({ ...d, folder: dir.id }));
+      for (const [key, d] of Object.entries(data)) {
+        const have = stale.get(key);
+        if (!have) {
+          out.set(key, await Actor.create({ ...d, folder: dir.id }));
+          continue;
+        }
+        // The new sheet on the same actor: its items replaced, the rest updated.
+        await have.deleteEmbeddedDocuments("Item", have.items.map((i) => i.id));
+        const { items, folder: _f, ...rest } = d;
+        await have.update(rest);
+        await have.createEmbeddedDocuments("Item", items ?? [], { keepId: true });
+        out.set(key, have);
+      }
     }
     return out;
   });
@@ -178,7 +199,7 @@ async function castScene(scene) {
     clearTimeout(slow);
     clearTimeout(slower);
   }
-  const actors = await folkActors(world, res.culture, res.people.filter((r) => !r.person && !r.skip));
+  const actors = await folkActors(world, res.culture, res.people.filter((r) => !r.person && !r.skip), res.fightV);
   const ups = [];
   const actorIdOf = (person) => String(person?.links?.actor ?? "").split(".").pop();
   for (const [i, tk] of tokens.entries()) {

@@ -51,6 +51,14 @@ export interface StatBlock {
   legendary: { actions: number; resistances: number };
   /** DC of the saves a trick's hazard allows. */
   trickDc?: number;
+  /** Traits with no dice of their own: always on, a reaction or a bonus action (the fight book's). */
+  traits?: StatTrait[];
+}
+
+export interface StatTrait {
+  name: string;
+  when: "passive" | "reaction" | "bonus";
+  text: string;
 }
 
 export interface Trick {
@@ -172,6 +180,15 @@ function utility(personId: string, key: string, name: string, html: string, acti
   return feat(`${personId}:${key}`, name, html, { [act._id]: act });
 }
 
+/** A trait as a feat: on the sheet's features (passive), or with a reaction or bonus action to use. */
+function traitItem(personId: string, t: StatTrait) {
+  const html = `<p>${esc(t.text)}</p>`;
+  if (t.when === "passive") return feat(`${personId}:trait:${t.name}`, t.name, html, {});
+  const type = t.when === "reaction" ? "reaction" : "bonus";
+  const act = activityBase(fid(`${personId}:trait:${t.name}:u`), "utility", { type, value: null, override: false, condition: "" });
+  return feat(`${personId}:trait:${t.name}`, t.name, html, { [act._id]: act });
+}
+
 const li = (label: string, text: unknown) => (text ? `<li><strong>${esc(label)}:</strong> ${esc(text)}</li>` : "");
 
 /** The Dynamic Magic item: the rules in brief, then the person's paradigm and what each Sphere can do. */
@@ -209,6 +226,7 @@ export function actorData(person: NRecord, o: { world: string; img: string; toke
   }
   for (const a of s.attacks) items.push(attackItem(person.id, a));
   for (const p of s.powers) items.push(powerItem(person.id, p));
+  for (const t of s.traits ?? []) items.push(traitItem(person.id, t));
   for (const t of tricks) items.push(trickItem(person.id, t, spheres[t.sphere], s.trickDc));
   if (tricks.length) {
     items.push(utility(person.id, "dynamic", "Dynamic Magic", dynamicHtml(person, spheres), { type: "special", value: null, override: false, condition: "" }));

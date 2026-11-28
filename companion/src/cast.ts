@@ -11,6 +11,7 @@
  */
 
 import type { Rank } from "./balance";
+import { fightActorKey, fightKindOf, KIND_RANK } from "./fight";
 import { folkActorKey, formOf, pickFolk, type FolkCulture, type FolkPick } from "./folk";
 import type { NRecord } from "./store";
 
@@ -23,11 +24,7 @@ export const KEEPER_ROLES = new Set([
 ]);
 
 /** Map Maker's kinds of person on the rank ladder (the SRD stat block they replace). */
-export const RANK_OF_KIND: Record<string, Rank> = {
-  commoner: "villager", noble: "villager", minstrel: "villager", apprentice: "villager", acolyte: "villager",
-  guard: "soldier", thug: "soldier", priest: "soldier", mage: "soldier",
-  veteran: "veteran", knight: "veteran",
-};
+export const RANK_OF_KIND: Record<string, Rank> = KIND_RANK;
 
 export const rankOfKind = (kind: string | undefined): Rank => RANK_OF_KIND[kind ?? ""] ?? "villager";
 
@@ -100,7 +97,12 @@ export interface CastPerson {
   folk: FolkPick;
   rank: Rank;
   role: string;
-  /** The shared actor for background folk of this species and rank. */
+  /** Map Maker's kind of person (commoner, acolyte, guard...): their kit in the fight book. */
+  kind: string;
+  /**
+   * The shared actor for background folk: of this species and kind once the culture has a fight
+   * book, else of this species and rank.
+   */
   actorKey: string;
   post: Post;
   /** One of the scene's main people: Claude writes them when they have no record yet. */
@@ -181,12 +183,15 @@ export function castScene(o: { culture: string; folk: FolkCulture; town: number;
     const n = seen.get(role) ?? 0;
     seen.set(role, n + 1);
     const folk = distinct(o.folk, pickFolk(o.folk, `${o.place}|${p.seed}`), usedLooks, usedNames);
-    const rank = rankOfKind(p.kind);
     const post: Post = { town: o.town, place: o.place, role, n, scene: o.scene };
     const skip = skipOf(p);
     const rec = skip ? undefined : personAt(o.persons, post);
+    // With a fight book, each kind of townsperson fights its own way (a worshipper is not a guard).
+    const kind = fightKindOf(p.kind);
+    const rank = rankOfKind(p.kind);
+    const actorKey = o.folk.fight ? fightActorKey(o.culture, folk.species, kind) : folkActorKey(o.culture, folk.species, rank);
     return {
-      folk, rank, role, actorKey: folkActorKey(o.culture, folk.species, rank), post, main: main.has(i),
+      folk, rank, role, kind, actorKey, post, main: main.has(i),
       ...(rec ? { person: { id: rec.id, name: rec.name, species: rec.species, art: rec.art, links: rec.links } } : {}),
       ...(skip ? { skip } : {}),
     };

@@ -8,7 +8,8 @@ import { buildBoard } from "../src/board";
 import { cardProblems, type Card } from "../src/card";
 import { castScene, knownNames, mainIndexes, placeName, protectedNames, rankOfKind, roleAt, roleKey } from "../src/cast";
 import type { ClaudeRunner, StructuredRequest } from "../src/claude";
-import { biologyProblems, bodyLine, bodyOf, folkActorData, folkHp, folkProblems, mythSex, pickFolk, writeBiology, writeCulture, type FolkCulture } from "../src/folk";
+import { FIGHT_KINDS, FIGHT_SYSTEM, fightActorData, fightProblems, fightStatBlock, KIND_RANK, withDc, writeFightBook } from "../src/fight";
+import { biologyProblems, bodyLine, bodyOf, folkActorData, folkHp, folkProblems, loadFolkBook, mythSex, pickFolk, writeBiology, writeCulture, type FolkCulture } from "../src/folk";
 import { bodyProblems, folkBodies, generatePerson } from "../src/generate";
 import { bodyTexts, reshapePerson } from "../src/reshape";
 import { sketchPrompt } from "../src/sketch";
@@ -90,6 +91,32 @@ function bioOf(c: FolkCulture) {
       };
     }),
   };
+}
+
+/** A fight-book answer for a culture: every kind, a power only where the rank has one, every species' weapon and trait. */
+function fightOf(c: FolkCulture, o: { villagerPower?: boolean } = {}) {
+  return {
+    kinds: FIGHT_KINDS.map((k) => ({
+      kind: k, called: `${k} fighter`, abilities: ["str", "con", "dex", "wis", "cha", "int"],
+      attacks: [{ name: `${k} club`, kind: "melee", damageType: "bludgeoning", text: `A ${k}'s club.` }],
+      ...(kitFor(KIND_RANK[k]).powers || o.villagerPower ? { power: { name: `${k} shout`, save: "wis", effect: "frighten", damageType: "none", area: "cone", text: "A shout." } } : {}),
+      trait: { name: `${k} guard`, when: "reaction", text: "When an ally within 5 ft is hit, they take the hit instead; a foe who shoves past makes a Str save against their DC." },
+      style: `${k} style`, breaks: `${k} breaks`,
+    })),
+    species: c.species.map((s) => ({
+      name: s.name,
+      natural: s.name === "human" ? { name: "None", damageType: "none", text: "No weapon of the body." } : { name: `${s.name} gore`, damageType: "piercing", text: "Horns or claws." },
+      trait: { name: `${s.name} hide`, when: "passive", text: "Thick hide." },
+    })),
+  };
+}
+
+async function waitFor(ok: () => Promise<boolean>, ms = 3000) {
+  const end = Date.now() + ms;
+  while (!(await ok())) {
+    if (Date.now() > end) throw new Error("timed out");
+    await new Promise((r) => setTimeout(r, 20));
+  }
 }
 
 const SHOP = [
@@ -365,13 +392,15 @@ describe("companion: cast and keepers", () => {
   });
 
   it("writes a missing culture's folk with Claude once, then reuses it", async () => {
-    const { data } = await world({ folk: false });
-    // The folk, then their biology.
-    const claude = new FakeClaude([YOTUNN, bioOf(YOTUNN)]);
+    const { data, dir } = await world({ folk: false });
+    // The folk, then their biology; then, in the background, their fight book.
+    const claude = new FakeClaude([YOTUNN, bioOf(YOTUNN), fightOf(YOTUNN)]);
     const svc = new NemesisService(data, { claude });
     await svc.call("nemesis.cast", { world: "testland", town: 119, place: "p", scene: "s", people: SHOP });
     await svc.call("nemesis.cast", { world: "testland", town: 119, place: "p", scene: "s", people: SHOP });
-    expect(claude.calls).toHaveLength(2);
+    expect(claude.calls.filter((c) => c.system !== FIGHT_SYSTEM)).toHaveLength(2);
+    await waitFor(async () => !!(await loadFolkBook(dir))?.cultures.Yotunn?.fight);
+    expect(claude.calls.filter((c) => c.system === FIGHT_SYSTEM)).toHaveLength(1);
     const folk = ((await svc.call("nemesis.folk", { world: "testland" })) as any).cultures.Yotunn;
     expect(folk.map((s: any) => s.name)).toEqual(["minotaur", "lizardfolk", "troll", "human"]);
     expect(folk[0].forms).toEqual([{ sex: "female", called: "minotaur cow" }, { sex: "male", called: "minotaur" }]);
@@ -567,5 +596,91 @@ describe("biology: sexes, forms and bodies", () => {
     expect(changed).toEqual(["look", "static.attacks.0.text", "art.base"]);
     expect([person.name, person.memory[0].text, person.static.attacks[0].name, person.notes.roleplay.voice]).toEqual(["Sronda", "Met the party", "Horns", "Low."]);
     expect([person.look, person.static.attacks[0].text, person.art.base, person.art.prompt, person.art.notes, person.sex, person.form]).toEqual(["A slight cow of her kind, five feet tall.", "Butts with her short horns.", "A small cow-headed woman.", "A small cow-headed woman.", ["older"], "female", "minotaur cow"]);
+  });
+});
+
+describe("fight book: how each kind of townsperson fights", () => {
+  it("checks Claude's answer: every kind once, a power from the soldier rank up, every species", () => {
+    expect(fightProblems(YOTUNN, fightOf(YOTUNN) as any)).toEqual([]);
+    const bad = fightOf(YOTUNN) as any;
+    bad.kinds = bad.kinds.filter((k: any) => k.kind !== "acolyte");
+    delete bad.kinds.find((k: any) => k.kind === "guard").power;
+    bad.kinds.find((k: any) => k.kind === "thug").abilities = ["str", "str", "dex", "wis", "cha", "int"];
+    bad.species = bad.species.filter((s: any) => s.name !== "troll");
+    expect(fightProblems(YOTUNN, bad)).toEqual([
+      "acolyte: give this kind once (got 0)",
+      "guard: give this kind its innate power",
+      "thug: list str, dex, con, int, wis and cha once each, strongest first",
+      "troll: give this species once (got 0)",
+    ]);
+  });
+
+  it("writes it with Claude, again when it breaks the rules, and keeps powers only where the rank has them", async () => {
+    const broken = { ...fightOf(YOTUNN), species: [] };
+    const claude = new FakeClaude([broken, fightOf(YOTUNN, { villagerPower: true })]);
+    const book = await writeFightBook({ claude, culture: "Yotunn", folk: YOTUNN });
+    expect(claude.calls).toHaveLength(2);
+    expect(claude.calls[0]!.system).toBe(FIGHT_SYSTEM);
+    expect(claude.calls[0]!.prompt).toContain("- acolyte (villager): temple helpers");
+    expect(claude.calls[0]!.prompt).toContain("- guard (soldier, power): the watch");
+    expect(claude.calls[0]!.prompt).toContain("- minotaur: minotaur anatomy");
+    expect(claude.calls[1]!.prompt).toContain("## Your last answer broke these rules");
+    expect(claude.calls[1]!.prompt).toContain("- minotaur: give this species once (got 0)");
+    expect([book.kinds.acolyte!.power, book.kinds.guard!.power?.name, book.species.minotaur!.natural.name]).toEqual([undefined, "guard shout", "minotaur gore"]);
+  });
+
+  it("puts the kind's DC where a trait says 'their DC'", () => {
+    expect(withDc("A Str save against their DC, or their DC halves it.", 16)).toBe("A Str save against DC 16, or DC 16 halves it.");
+  });
+
+  it("gives each species and kind the rank's numbers, the kind's kit and the body's weapon and trait", async () => {
+    const book = await writeFightBook({ claude: new FakeClaude([fightOf(YOTUNN)]), culture: "Yotunn", folk: YOTUNN });
+    const mino = YOTUNN.species[0]!;
+    const human = YOTUNN.species[3]!;
+    const commoner = fightStatBlock({ book, species: mino, kind: "commoner" });
+    expect([commoner.hp, commoner.ac, commoner.attacksPerRound, commoner.attacks.map((a) => a.name), commoner.attacks[0]!.toHit, commoner.powers]).toEqual([400, 15, 1, ["commoner club", "minotaur gore"], 10, []]);
+    expect(commoner.traits!.map((t) => [t.name, t.when])).toEqual([["commoner guard", "reaction"], ["minotaur hide", "passive"]]);
+    expect(commoner.traits![0]!.text).toContain("Str save against DC 16");
+    expect(fightStatBlock({ book, species: human, kind: "commoner" }).attacks.map((a) => a.name)).toEqual(["commoner club"]);
+    const guard = fightStatBlock({ book, species: mino, kind: "guard" });
+    expect([guard.hp, guard.ac, guard.attacksPerRound, guard.powers.map((p) => [p.name, p.dc])]).toEqual([folkHp("soldier"), 18, 2, [["guard shout", 19]]]);
+    expect(guard.traits![0]!.text).toContain("DC 19");
+    const a = fightActorData({ world: "testland", culture: "Yotunn", book, species: mino, kind: "acolyte" }) as any;
+    expect([a.name, a.flags["georgios-nemesis"].folk, a.flags["georgios-nemesis"].kind, a.prototypeToken.actorLink]).toEqual(["Minotaur, acolyte fighter", "yotunn-minotaur-acolyte", "acolyte", false]);
+    expect(a.flags["georgios-nemesis"].v).toMatch(/^[0-9a-z]+$/);
+    const reaction = a.items.find((i: any) => i.name === "acolyte guard");
+    const passive = a.items.find((i: any) => i.name === "minotaur hide");
+    expect(Object.values(reaction.system.activities).map((x: any) => x.activation.type)).toEqual(["reaction"]);
+    expect(Object.keys(passive.system.activities)).toEqual([]);
+    expect(a.system.details.biography.value).toContain("<strong>Breaks:</strong> acolyte breaks");
+  });
+
+  it("casts each kind onto its own shared actor once the culture has a fight book", async () => {
+    const book = await writeFightBook({ claude: new FakeClaude([fightOf(YOTUNN)]), culture: "Yotunn", folk: YOTUNN });
+    const people = [{ kind: "acolyte", role: "acolyte", seed: "Ida, acolyte" }, { kind: "commoner", role: "worshipper", seed: "Odo, worshipper" }, { kind: "who knows", role: "visitor", seed: "Milo, visitor" }];
+    const plain = castScene({ culture: "Yotunn", folk: YOTUNN, town: 119, place: "c:temple", scene: "Temple", people, persons: [] });
+    const fought = castScene({ culture: "Yotunn", folk: { ...YOTUNN, fight: book }, town: 119, place: "c:temple", scene: "Temple", people, persons: [] });
+    expect(plain.map((p) => p.actorKey)).toEqual(plain.map((p) => `yotunn-${p.folk.species}-villager`));
+    expect(fought.map((p) => p.actorKey)).toEqual(fought.map((p, i) => `yotunn-${p.folk.species}-${["acolyte", "commoner", "commoner"][i]}`));
+    expect(fought.map((p) => [p.kind, p.rank])).toEqual([["acolyte", "villager"], ["commoner", "villager"], ["commoner", "villager"]]);
+    // The same people either way: the book changes their sheets, not who they are.
+    expect(fought.map((p) => p.folk)).toEqual(plain.map((p) => p.folk));
+  });
+
+  it("companion: a cast without a fight book writes it in the background; the next cast and folkActors use it", async () => {
+    const { data, dir } = await world();
+    const claude = new FakeClaude([fightOf(YOTUNN)]);
+    const svc = new NemesisService(data, { claude });
+    const first = (await svc.call("nemesis.cast", { world: "testland", town: 119, place: "c:temple", scene: "Temple", people: SHOP })) as any;
+    expect(first.fightV).toBeUndefined();
+    await waitFor(async () => !!(await loadFolkBook(dir))?.cultures.Yotunn?.fight);
+    const next = (await svc.call("nemesis.cast", { world: "testland", town: 119, place: "c:temple", scene: "Temple", people: SHOP })) as any;
+    expect(claude.calls).toHaveLength(1);
+    expect(next.fightV).toMatch(/^[0-9a-z]+$/);
+    expect(next.people.map((p: any) => p.kind)).toEqual(["mage", "commoner", "commoner"]);
+    const wants = next.people.map((p: any) => ({ culture: "Yotunn", species: p.folk.species, rank: p.rank, kind: p.kind }));
+    const actors = (await svc.call("nemesis.folkActors", { world: "testland", wants })) as Record<string, any>;
+    for (const p of next.people) expect([actors[p.actorKey]?.flags["georgios-nemesis"].kind, actors[p.actorKey]?.flags["georgios-nemesis"].v]).toEqual([p.kind, next.fightV]);
+    expect(actors[next.people[0].actorKey].items.some((i: any) => i.name === "mage shout")).toBe(true);
   });
 });
