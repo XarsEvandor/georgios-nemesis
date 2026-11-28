@@ -215,6 +215,47 @@
     "PlaceHint": "Puts their token in the middle of the scene you are looking at (or shows you where they already are).",
     "Placed": "Nemesis: {name} is on {scene}.",
     "PlaceAlready": "Nemesis: {name} is already on this scene.",
-    "PlaceNoScene": "Nemesis: open the scene first."
+    "PlaceNoScene": "Nemesis: open the scene first.",
+    "Crew": {
+      "Tool": "Crew: who fights here",
+      "Setting": "Write who fights at crowded places",
+      "SettingHint": "When the GM opens a place Nemesis cast with three or more townsfolk, Claude writes in the background who fights there if it comes to blows, and how (once per place; kept while its people are the same). Needs the companion.",
+      "Title": "Crew at {place}",
+      "HereSelected": "The selected people ({n})",
+      "HereAll": "Everyone Nemesis knows here ({n})",
+      "Arrive": "People who walk in",
+      "Faction": "Whose people",
+      "Count": "How many walk in",
+      "CountHint": "Claude decides",
+      "NoteHint": "e.g. the faithful defend the priestess; a mob with one hidden mage; the watch comes running",
+      "Go": "Write the crew",
+      "Writing": "writing who fights and how",
+      "Ready": "the crew is ready: click to open",
+      "Failed": "The crew could not be written",
+      "TroubleAt": "Trouble: {place}",
+      "WalkIns": "Walking in: {place}",
+      "Folder": "Crews",
+      "Spark": "What sets them off",
+      "Sum": "{n} of {of} fight. Together about {total} damage a round if every attack hits ({half} if half do).",
+      "HowItGoes": "How it goes",
+      "Opening": "Opening",
+      "Turns": "As it goes",
+      "Breaks": "They break",
+      "Standouts": "Standouts",
+      "Who": "Who does what",
+      "Col": {
+        "Who": "Who",
+        "Stance": "Stance",
+        "Hit": "Hit",
+        "Round": "Dmg/round",
+        "Does": "Does"
+      },
+      "Kits": "Their kits",
+      "Lines": "What they shout",
+      "OwnCard": "their own card",
+      "Stat": "AC {ac} · HP {hp} · +{hit} to hit · {n} attack(s) a round, about {dmg} damage · DC {dc}",
+      "Trick": "{sphere}, {size}: succeeds on {line}+ on a d20",
+      "FromNote": "Written from the GM's note: {note}"
+    }
   }
 }

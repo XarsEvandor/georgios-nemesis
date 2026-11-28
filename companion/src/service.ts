@@ -10,6 +10,7 @@ import { actorData } from "./actor";
 import { buildBoard } from "./board";
 import { castScene, personAt, postKey, protectedNames, rankOfKind, roleKey, type Post } from "./cast";
 import type { ClaudeRunner } from "./claude";
+import { hereId, loadCrews, MAX_WALK_INS, saveCrew, standoutActor, stillFits, writeCrew, type Crew, type CrewPerson } from "./crew";
 import { fightActorData, fightVersion, isFightKind, writeFightBook } from "./fight";
 import { bodyOf, cultureOf, folkActorData, loadFolkBook, saveFolkBook, SEXES, writeBiology, writeCulture, type FolkBook, type FolkCulture } from "./folk";
 import { reshapePerson } from "./reshape";
@@ -55,6 +56,8 @@ export class NemesisService {
   private readonly folkWrites = new Map<string, Promise<FolkBook>>();
   /** Fight books being written, by world (one at a time per world). */
   private readonly fightWrites = new Map<string, Promise<FolkBook>>();
+  /** Crews being written, by world and crew id, so two looks at a place write it once. */
+  private readonly crewJobs = new Map<string, Promise<Crew>>();
   /** Townsfolk being written, by world and place, so two looks at a scene write them once. */
   private readonly keepers = new Map<string, Promise<{ person: NRecord; actor: unknown; job?: string }>>();
   /** Sketches of townsfolk whose full card is not written yet, by world and place. */
@@ -114,6 +117,18 @@ export class NemesisService {
     } finally {
       if (this.fightWrites.get(world) === job) this.fightWrites.delete(world);
     }
+  }
+
+  /**
+   * A crew as the module needs it: the crew, its standouts' actors (by ref), the shared actors its
+   * background people stand on (as folkActors wants), and the fight book's mark.
+   */
+  private crewOut(crew: Crew, folk: FolkCulture, existing: boolean) {
+    const actors: Record<string, unknown> = {};
+    for (const m of crew.members) if (m.standout) actors[m.ref] = standoutActor(crew, m.ref);
+    const wants = new Map<string, { key: string; culture: string; species: string; rank: Rank; kind: string }>();
+    for (const m of crew.members) if (m.actorKey && !wants.has(m.actorKey)) wants.set(m.actorKey, { key: m.actorKey, culture: crew.culture, species: m.species, rank: m.rank, kind: m.kind });
+    return { crew, existing, actors, folk: [...wants.values()], ...(folk.fight ? { fightV: fightVersion(folk.fight) } : {}) };
   }
 
   /** A culture's folk from the folk book on disk (no Claude), when there is one. */
@@ -238,7 +253,7 @@ export class NemesisService {
         return { ok: true };
       }
       case "nemesis.capabilities":
-        return { generate: !!this.deps.claude, portraits: !!this.deps.portraits?.available, ranks: RANKS.filter((r) => r !== "unranked"), cast: true };
+        return { generate: !!this.deps.claude, portraits: !!this.deps.portraits?.available, ranks: RANKS.filter((r) => r !== "unranked"), cast: true, crews: !!this.deps.claude };
       case "nemesis.folk": {
         // The folk book in brief (each culture's species and shares); build: true writes what is missing.
         const lore = await this.lore(p.world);
@@ -278,6 +293,68 @@ export class NemesisService {
           town, faction: faction?.id, culture, ...(fight ? { fightV: fightVersion(fight) } : {}),
           people: castScene({ culture, folk: book.cultures[culture]!, town: town.id, place, scene: String(p.scene ?? ""), people, persons, known }),
         };
+      }
+      case "nemesis.crew": {
+        // Who fights at a place and how: the people there ("here", kept while they are the same people;
+        // again: true writes it anew), or people who walk in ("arrive"). Claude writes who and how; the
+        // numbers come from the rank table and the fight book.
+        const claude = this.deps.claude;
+        if (!claude) throw new Error("this companion cannot reach Claude, so it cannot write crews");
+        const store = await this.store(p.world);
+        const lore = await this.lore(p.world);
+        const mode = p.mode === "arrive" ? "arrive" : "here";
+        const place = String(p.place ?? "").slice(0, 200);
+        if (!place) throw new Error("place required");
+        let town: { id: number; name: string } | undefined;
+        let faction: NRecord | undefined;
+        if ((p.town !== undefined && p.town !== null) || p.townName) ({ town, faction } = await this.placeOf(p.world, store, p));
+        // The GM's pick (a crew that walks in from elsewhere, or a scene Map Maker did not make).
+        if (p.faction) faction = store.get("factions", String(p.faction)) ?? faction;
+        if (!faction) throw new Error("pick a faction: Nemesis needs to know whose people they are");
+        const culture = cultureOf(faction, lore);
+        if (!culture) throw new Error(`Nemesis knows no culture for the ${faction.name}`);
+        const folk = (await this.folkBook(p.world, [culture])).cultures[culture]!;
+        const text = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
+        const people: CrewPerson[] = (Array.isArray(p.people) ? p.people : []).slice(0, 300)
+          .map((x: Record<string, unknown>) => ({
+            seed: text(x?.seed, 200), name: text(x?.name, 120), species: text(x?.species, 120).toLowerCase(), kind: text(x?.kind, 40) || "commoner",
+            role: text(x?.role, 120) || "townsperson", ...(x?.person ? { person: text(x.person, 120) } : {}),
+          }))
+          .filter((x: CrewPerson) => x.seed && x.name);
+        if (mode === "here" && !people.length) throw new Error("nobody here to make a crew of");
+        const dir = this.worldDir(p.world);
+        const id = mode === "here" ? hereId(place) : `arrive-${Date.now().toString(36)}`;
+        if (mode === "here" && !p.again) {
+          const had = (await loadCrews(dir)).find((c) => c.id === id);
+          if (had && stillFits(had, people)) return this.crewOut(had, folk, true);
+        }
+        const count = p.count ? Math.max(1, Math.min(MAX_WALK_INS, Math.floor(Number(p.count)) || 1)) : undefined;
+        const key = `${p.world}|${id}`;
+        let job = this.crewJobs.get(key);
+        if (!job) {
+          job = (async () => {
+            const crew = await writeCrew({
+              claude, model: this.deps.model, world: p.world, id,
+              input: {
+                mode, place, ...(p.scene ? { scene: text(p.scene, 200) } : {}), ...(town ? { town } : {}), faction, culture, way: lore?.cultures?.[culture]?.way, folk, people,
+                persons: store.list("persons"), ...(count ? { count } : {}), ...(p.note ? { note: text(p.note, 2000) } : {}),
+              },
+            });
+            await saveCrew(dir, crew);
+            return crew;
+          })();
+          this.crewJobs.set(key, job);
+          job.finally(() => this.crewJobs.delete(key)).catch(() => undefined);
+        }
+        return this.crewOut(await job, folk, false);
+      }
+      case "nemesis.crewGet": {
+        // A kept crew, by id or by the place whose people it is, with its actors' data.
+        const crews = await loadCrews(this.worldDir(p.world));
+        const crew = crews.find((c) => c.id === String(p.id ?? "")) ?? (p.place ? crews.find((c) => c.id === hereId(String(p.place))) : undefined);
+        if (!crew) return null;
+        const folk = await this.folkOf(p.world, crew.culture);
+        return this.crewOut(crew, folk ?? { species: [], manners: [] }, true);
       }
       case "nemesis.folkActors": {
         // The shared actors of background townsfolk: [{ culture, species, rank, kind }] -> { key: actor data }.

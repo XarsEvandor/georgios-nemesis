@@ -11,7 +11,8 @@
  */
 
 import { OUTSIDE, esc, navHtml, paneHtml, pickedArt, pickWorld } from "./board-html.js";
-import { initCast } from "./cast.js";
+import { folkActors, initCast, placeOf, worldFor } from "./cast.js";
+import { crewDialog, initCrew, troubleAt } from "./crew.js";
 import { offerStart, startCompanion } from "./launcher.js";
 import { cardWorld, createInFoundry, initCardArt, openCard, paint, pick, placeOnScene, restoreSpeciesTokens, swapArt } from "./people.js";
 import { initProgress, track } from "./progress.js";
@@ -384,7 +385,9 @@ Hooks.once("init", () => {
   // Portraits in a person's card: show one to the players, open it large, put it on the actor, or paint it again.
   initCardArt({ onReroll: (personId) => reroll({ personId }), onPick: (personId, which) => useOnActor(personId, which), onUndo: (personId) => undoReroll(personId) });
   // Map Maker's townsfolk, recast when the GM opens one of its places (only when Map Maker is active).
-  initCast({ rpc, t, base: companionBase, NotRunning });
+  initCast({ rpc, t, base: companionBase, NotRunning, onCast: troubleAt });
+  // Who fights when a scene turns violent: crews for crowded places, and the Crew tool.
+  initCrew({ rpc, t, NotRunning, folkActors, placeOf, worldFor });
 });
 
 // The "Georgios' Modules" toolbar group, shared with the other Georgios modules: whichever loads
@@ -396,6 +399,7 @@ Hooks.on("getSceneControlButtons", (controls) => {
     order: Math.max(0, ...Object.values(controls).map((c) => c.order ?? 0)) + 1,
   });
   group.tools.georgiosNemesis = { name: "georgiosNemesis", title: "GN.Open", icon: "fa-solid fa-chess-king", order: 5, button: true, visible: true, onChange: () => openBoard() };
+  group.tools.georgiosCrew = { name: "georgiosCrew", title: "GN.Crew.Tool", icon: "fa-solid fa-people-group", order: 6, button: true, visible: true, onChange: () => crewDialog() };
 });
 
 /** The Nemesis world this Foundry world plays in (the one its Map Maker scenes come from), or null. */

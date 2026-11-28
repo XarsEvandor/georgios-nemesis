@@ -13,6 +13,7 @@
  */
 
 import { esc, pickedArt, pickWorld } from "./board-html.js";
+import { openCrewOf } from "./crew.js";
 import { createInFoundry, dressTokens, folder, openCard, paint } from "./people.js";
 import { track } from "./progress.js";
 
@@ -21,7 +22,7 @@ const MAP_MAKER = "georgios-map-maker";
 const SCRIBBLER = "georgios-scribbler";
 const ROOT = "Georgios' Nemesis";
 
-/** { rpc, t, base, NotRunning } from main.js. */
+/** { rpc, t, base, NotRunning, onCast } from main.js. */
 let api = null;
 const running = new Map();
 const again = new Set();
@@ -110,7 +111,7 @@ function scribblerNames() {
 }
 
 /** The town and place of a Map Maker place scene, from its city scene and the city's pin for it. */
-function placeOf(scene) {
+export function placeOf(scene) {
   const key = scene.getFlag(MAP_MAKER, "city");
   const city = game.scenes.find((s) => s.getFlag(MAP_MAKER, "city") === key && !s.getFlag(MAP_MAKER, "mapId"));
   const pin = city?.notes.find((n) => n.getFlag(MAP_MAKER, "scene") === scene.id && n.getFlag(MAP_MAKER, "place"));
@@ -122,7 +123,7 @@ function placeOf(scene) {
 }
 
 /** The Nemesis world for a Map Maker world (same id), else the one the board would pick. */
-async function worldFor(mapWorld) {
+export async function worldFor(mapWorld) {
   worlds ??= await api.rpc("nemesis.worlds");
   if (mapWorld && worlds.some((w) => w.id === mapWorld)) return mapWorld;
   return pickWorld(worlds, game.scenes.map((s) => s.getFlag(MAP_MAKER, "world")).filter(Boolean))?.id;
@@ -222,11 +223,14 @@ async function castScene(scene) {
       if (!flagSame) ups.push({ _id: tk.id, [`flags.${MODULE_ID}.cast`]: cast });
       continue;
     }
-    const actor = actors.get(r.actorKey);
+    // A crew's standout keeps the actor of their own (crew.js); everyone else stands on their kind's.
+    const own = game.actors.get(tk.getFlag(MODULE_ID, "crew")?.actor ?? "");
+    const actor = own ?? actors.get(r.actorKey);
+    const link = !!own;
     const name = `${r.folk.name}, ${label}`;
     // The unlinked token's own actor keeps a name too (Foundry copied Map Maker's placeholder there).
-    const up = { _id: tk.id, name, "delta.name": name, actorId: actor?.id ?? tk.actorId, actorLink: false, "texture.src": r.folk.token, "texture.tint": "#ffffff", [`flags.${MODULE_ID}.cast`]: cast };
-    if (flagSame && tk.name === name && tk.delta?.name === name && tk.actorId === up.actorId && !tk.actorLink && tk.texture.src === up["texture.src"]) continue;
+    const up = { _id: tk.id, name, actorId: actor?.id ?? tk.actorId, actorLink: link, "texture.src": r.folk.token, "texture.tint": "#ffffff", [`flags.${MODULE_ID}.cast`]: cast, ...(link ? {} : { "delta.name": name }) };
+    if (flagSame && tk.name === name && (link || tk.delta?.name === name) && tk.actorId === up.actorId && tk.actorLink === link && tk.texture.src === up["texture.src"]) continue;
     ups.push(up);
   }
   const toWrite = res.people.filter((x) => x.main && !x.person && !x.skip);
@@ -235,10 +239,13 @@ async function castScene(scene) {
   if (toWrite.length) api.rpc("nemesis.warmArt").catch(() => undefined);
   if (ups.length) await scene.updateEmbeddedDocuments("Token", ups);
   for (const r of res.people.filter((x) => x.person && !x.skip)) await dressPerson(world, res, r.person);
-  for (const r of toWrite) {
+  const keepers = toWrite.map((r) =>
     // A failure shows on its row in the corner panel; a stopped companion is told once.
-    writeKeeper(world, { town: res.town, faction: res.faction }, r).catch((e) => (e instanceof api.NotRunning ? report(e, "") : console.error(`${MODULE_ID} | ${r.role}`, e)));
-  }
+    writeKeeper(world, { town: res.town, faction: res.faction }, r).catch((e) => (e instanceof api.NotRunning ? report(e, "") : console.error(`${MODULE_ID} | ${r.role}`, e))),
+  );
+  // Who fights here, if it comes to blows (crew.js: crowded places only, written once), after the
+  // place's keepers are written, so they fight from their own cards.
+  api.onCast?.(scene, { world, townName: where.townName, place: where.place, after: Promise.allSettled(keepers) });
 }
 
 /** A person on record: their actor (made again if it was deleted) on every token cast as them. */
@@ -337,7 +344,7 @@ function showSketch(s) {
 /** The Nemesis button on the token HUD: Map Maker's townsfolk, and anyone whose actor is a Nemesis person. */
 function addHudButton(hud, html) {
   const tk = hud.object?.document;
-  if (!game.user.isGM || !tk || !(tk.getFlag(MAP_MAKER, "person") || tk.actor?.getFlag(MODULE_ID, "person"))) return;
+  if (!game.user.isGM || !tk || !(tk.getFlag(MAP_MAKER, "person") || tk.actor?.getFlag(MODULE_ID, "person") || tk.getFlag(MODULE_ID, "crew"))) return;
   const root = html instanceof HTMLElement ? html : html?.[0];
   const col = root?.querySelector(".col.right") ?? root;
   if (!col || col.querySelector(".gn-hud")) return;
@@ -360,6 +367,8 @@ function addHudButton(hud, html) {
 }
 
 async function whoIs(tk) {
+  // A crew's standout or walk-in: the crew's page, their fight sheet.
+  if (await openCrewOf(tk)) return;
   const c = tk.getFlag(MODULE_ID, "cast");
   const t = api.t;
   const DialogV2 = foundry.applications.api.DialogV2;

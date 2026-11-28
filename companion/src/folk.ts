@@ -432,6 +432,17 @@ export function pickFolk(c: FolkCulture, seed: string): FolkPick {
       break;
     }
   }
+  return pickIn(c, sp, pick);
+}
+
+/** One person of a given species (a crew that walks in: Claude chose who they are), the same for the same seed. */
+export function pickFolkOf(c: FolkCulture, species: string, seed: string): FolkPick {
+  const sp = c.species.find((s) => s.name === species.trim().toLowerCase()) ?? c.species[0]!;
+  const rand = seeded(hashSeed(seed));
+  return pickIn(c, sp, <T>(xs: T[]): T => xs[Math.floor(rand() * xs.length) % xs.length]!);
+}
+
+function pickIn(c: FolkCulture, sp: FolkSpecies, pick: <T>(xs: T[]) => T): FolkPick {
   // The name decides the form, so the same seed brings back the same person (name, family and
   // manner as before the folk book had biology); only the look now comes from their form.
   const given = pick(sp.given);
@@ -460,14 +471,19 @@ const RANK_WORD: Partial<Record<Rank, string>> = { villager: "townsfolk", soldie
  * plain attack, no innate powers and no tricks (only the people Claude writes have those). Tokens
  * are unlinked: each keeps its own name and HP.
  */
-export function folkActorData(o: { world: string; culture: string; species: FolkSpecies; rank: Rank }) {
-  const kit = kitFor(o.rank);
+/** The plain sheet of a background townsperson before the culture has a fight book: the rank's numbers and one Strike. */
+export function folkStatBlock(species: string, rank: Rank) {
   const card = {
-    species: o.species.name, toughness: "average", resistances: [], powers: [],
+    species, toughness: "average", resistances: [], powers: [],
     attacks: [{ name: "Strike", kind: "melee", damageType: "bludgeoning", text: "A fist, a tool, a horn or a claw: whatever this one has." }],
   } as unknown as Card;
-  const stat = buildStatBlock(card, kit, () => 0.5);
-  stat.hp = folkHp(o.rank);
+  const stat = buildStatBlock(card, kitFor(rank), () => 0.5);
+  stat.hp = folkHp(rank);
+  return stat;
+}
+
+export function folkActorData(o: { world: string; culture: string; species: FolkSpecies; rank: Rank }) {
+  const stat = folkStatBlock(o.species.name, o.rank);
   const key = folkActorKey(o.culture, o.species.name, o.rank);
   const name = `${o.species.name.replace(/^\w/, (c) => c.toUpperCase())}, ${RANK_WORD[o.rank] ?? o.rank}`;
   const token = tokenPath(o.species.token);

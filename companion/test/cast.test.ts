@@ -8,8 +8,9 @@ import { buildBoard } from "../src/board";
 import { cardProblems, type Card } from "../src/card";
 import { castScene, knownNames, mainIndexes, placeName, protectedNames, rankOfKind, roleAt, roleKey } from "../src/cast";
 import type { ClaudeRunner, StructuredRequest } from "../src/claude";
+import { CREW_SYSTEM, crewProblems, hereId, loadCrews, standoutActor, writeCrew } from "../src/crew";
 import { FIGHT_KINDS, FIGHT_SYSTEM, fightActorData, fightProblems, fightStatBlock, KIND_RANK, withDc, writeFightBook } from "../src/fight";
-import { biologyProblems, bodyLine, bodyOf, folkActorData, folkHp, folkProblems, loadFolkBook, mythSex, pickFolk, writeBiology, writeCulture, type FolkCulture } from "../src/folk";
+import { biologyProblems, bodyLine, bodyOf, folkActorData, folkHp, folkProblems, loadFolkBook, mythSex, pickFolk, pickFolkOf, writeBiology, writeCulture, type FolkCulture } from "../src/folk";
 import { bodyProblems, folkBodies, generatePerson } from "../src/generate";
 import { bodyTexts, reshapePerson } from "../src/reshape";
 import { sketchPrompt } from "../src/sketch";
@@ -682,5 +683,159 @@ describe("fight book: how each kind of townsperson fights", () => {
     const actors = (await svc.call("nemesis.folkActors", { world: "testland", wants })) as Record<string, any>;
     for (const p of next.people) expect([actors[p.actorKey]?.flags["georgios-nemesis"].kind, actors[p.actorKey]?.flags["georgios-nemesis"].v]).toEqual([p.kind, next.fightV]);
     expect(actors[next.people[0].actorKey].items.some((i: any) => i.name === "mage shout")).toBe(true);
+  });
+});
+
+describe("crews: who fights at a place, and how", () => {
+  const TEMPLE = [
+    { seed: "Odo, worshipper", name: "Grukk Hornsby", species: "minotaur", kind: "commoner", role: "worshipper" },
+    { seed: "Ida, acolyte", name: "Hesk Vane", species: "lizardfolk", kind: "acolyte", role: "acolyte" },
+    { seed: "Milo, worshipper", name: "Rovald Tamm", species: "troll", kind: "commoner", role: "worshipper" },
+    { seed: "priest", name: "Vinnet Thistlebeard", species: "minotaur", kind: "priest", role: "priest", person: "vinnet" },
+  ];
+  const VINNET = {
+    id: "vinnet", name: "Vinnet Thistlebeard", species: "minotaur", rank: "soldier", faction: "march", home: 119, state: "alive",
+    static: { hp: 1110, ac: 18, cr: 9, size: "lg", speed: { walk: 30 }, scores: { str: 18, dex: 16, con: 16, int: 11, wis: 13, cha: 9 }, saves: ["str", "con"], attacksPerRound: 2, attacks: [{ name: "Horn Butt", kind: "melee", damageType: "piercing", toHit: 13, dice: { number: 3, die: 10, bonus: 6 } }], powers: [], resistances: [], legendary: { actions: 0, resistances: 0 }, trickDc: 19 },
+  };
+  const MARCH = { id: "march", name: "Kingdom of March" };
+
+  function answer(over: Record<string, unknown> = {}) {
+    return {
+      name: "The Lord's Faithful", who: "The congregation of the Narkoc temple.", spark: "Anyone who lays a hand on the statue.",
+      members: [
+        { ref: "p0", stance: "fights", does: "Swings at the nearest hero." },
+        { ref: "p1", stance: "shields", does: "Binds the wounded." },
+        { ref: "p2", stance: "fights", does: "Swells into a giant." },
+        { ref: "p3", stance: "fights", does: "Holds the altar steps." },
+      ],
+      standouts: [{
+        ref: "p2", title: "the hidden mage", rank: "veteran",
+        attacks: [{ name: "Pounding Fists", kind: "melee", damageType: "bludgeoning", text: "Huge fists." }, { name: "Grab", kind: "melee", damageType: "bludgeoning", text: "He pins." }],
+        power: { name: "Roar", save: "wis", effect: "frighten", damageType: "none", area: "cone", text: "A roar." },
+        moves: [{ name: "Swell", when: "bonus", text: "He grows huge; anyone grappled makes a Str save against their DC." }],
+        trick: { name: "Bone Bloom", sphere: "Life", size: "Area", text: "Bones burst from the floor.", vsMages: "The floor itself rises." },
+        tactic: "Grabs the strongest and pounds him.",
+      }],
+      opening: "The faithful crowd in.", turns: "When the priest falls they waver.", breaks: "When the giant falls.", lines: ["For the Lord!", "Out!"],
+      ...over,
+    };
+  }
+
+  async function crewWorld() {
+    const w = await world();
+    const book = await writeFightBook({ claude: new FakeClaude([fightOf(YOTUNN)]), culture: "Yotunn", folk: YOTUNN });
+    await writeFile(join(w.dir, "folk.json"), JSON.stringify({ cultures: { Yotunn: { ...YOTUNN, fight: book } } }));
+    await w.s.put("persons", VINNET as any);
+    return { ...w, book, folk: { ...YOTUNN, fight: book } };
+  }
+
+  it("checks Claude's crew: everyone gets a stance, standouts are members and never written people, tricks fit the rank", async () => {
+    const { folk } = await crewWorld();
+    const input = { mode: "here" as const, place: "c:temple", culture: "Yotunn", folk, people: TEMPLE, persons: [VINNET as any] };
+    expect(crewProblems(input, answer() as any)).toEqual([]);
+    const bad = answer({ members: [...answer().members.filter((m: any) => m.ref !== "p1"), { ref: "p9", stance: "fights", does: "x" }] }) as any;
+    bad.standouts.push({ ...bad.standouts[0], ref: "p3" });
+    bad.standouts[0].rank = "soldier";
+    expect(crewProblems(input, bad)).toEqual([
+      "give these people a stance too: p1",
+      "these refs are not among the people listed: p9",
+      "standout p2: a soldier's trick is Personal at most",
+      "standout p3 is a written person; they fight from their own card",
+    ]);
+  });
+
+  it("adds up the numbers: kits from the fight book, the standout's rank, the written person's card", async () => {
+    const { folk } = await crewWorld();
+    const input = { mode: "here" as const, place: "c:temple", scene: "Narkoc: Temple (Furniture)", town: { id: 119, name: "Narkoc" }, faction: MARCH as any, culture: "Yotunn", folk, people: TEMPLE, persons: [VINNET as any] };
+    const villager = { ...answer().standouts[0], rank: "villager", trick: undefined };
+    const claude = new FakeClaude([answer({ members: [] }), answer({ standouts: [villager] })]);
+    const crew = await writeCrew({ claude, input, world: "testland", id: hereId("c:temple") });
+    expect(claude.calls).toHaveLength(2);
+    expect(claude.calls[0]!.system).toBe(CREW_SYSTEM);
+    expect(claude.calls[0]!.prompt).toContain("The place: Temple in Narkoc, held by the Kingdom of March.");
+    expect(claude.calls[0]!.prompt).toContain('- p0: Grukk Hornsby, minotaur, worshipper; "commoner fighter" (commoner): commoner club; reaction commoner guard; minotaur gore; passive minotaur hide');
+    expect(claude.calls[0]!.prompt).toContain("- p3: Vinnet Thistlebeard, minotaur, priest (written, soldier): Horn Butt");
+    expect(claude.calls[1]!.prompt).toContain("give these people a stance too: p0, p1, p2, p3");
+    // Standouts first, then by stance (fights before shields).
+    expect(crew.members.map((m) => m.ref)).toEqual(["p2", "p0", "p3", "p1"]);
+    const [rovald, grukk, vinnet, hesk] = crew.members;
+    // A villager has no innate power: Claude's is dropped.
+    expect([rovald!.standout?.title, rovald!.rank, rovald!.stat.ac, rovald!.stat.power]).toEqual(["the hidden mage", "villager", 15, undefined]);
+    expect([grukk!.stat.ac, grukk!.stat.hp, grukk!.stat.toHit, grukk!.stat.attacks.map((a) => a.name), grukk!.actorKey]).toEqual([15, 400, 10, ["commoner club", "minotaur gore"], "yotunn-minotaur-commoner"]);
+    expect(grukk!.stat.perRound).toBe(Math.max(...grukk!.stat.attacks.map((a) => a.avg)));
+    expect([vinnet!.stat.hp, vinnet!.stat.ac, vinnet!.stat.perRound, vinnet!.actorKey]).toEqual([1110, 18, 44, undefined]);
+    expect([hesk!.stance, hesk!.stat.traits.map((t) => t.name)]).toEqual(["shields", ["acolyte guard", "lizardfolk hide"]]);
+    expect(crew.total).toBe(rovald!.stat.perRound + grukk!.stat.perRound + vinnet!.stat.perRound + hesk!.stat.perRound);
+  });
+
+  it("gives a veteran standout their rank's numbers, their power, moves with the DC, and their trick's line", async () => {
+    const { folk } = await crewWorld();
+    const input = { mode: "here" as const, place: "c:temple", culture: "Yotunn", folk, people: TEMPLE, persons: [VINNET as any] };
+    const crew = await writeCrew({ claude: new FakeClaude([answer()]), input, world: "testland", id: "here-c-temple" });
+    const r = crew.members[0]!;
+    expect([r.rank, r.stat.ac, r.stat.attacksPerRound, r.stat.power?.name, r.stat.power?.dc, r.stat.trick?.line]).toEqual(["veteran", 20, 2, "Roar", 22, 13]);
+    expect(r.stat.hp).toBeGreaterThanOrEqual(kitFor("veteran").hp[0]);
+    expect(r.stat.traits[0]!.text).toContain("against DC 22");
+    expect(r.stat.trick?.guide).toContain("10% of its max HP");
+    const a = standoutActor(crew, "p2") as any;
+    expect([a.name, a.prototypeToken.actorLink, a.flags["georgios-nemesis"].crew, a.flags["georgios-nemesis"].ref, a.prototypeToken.texture.src]).toEqual(["Rovald Tamm", true, "here-c-temple", "p2", "systems/dnd5e/tokens/giant/Troll.webp"]);
+    expect(a.items.map((i: any) => i.name)).toEqual(expect.arrayContaining(["Multiattack", "Pounding Fists", "Grab", "Roar", "Swell", "Bone Bloom (Life Area)", "Dynamic Magic"]));
+  });
+
+  it("writes walk-ins: kind and species from the lists, names and tokens from the folk book, the same each time", async () => {
+    const { folk } = await crewWorld();
+    const input = { mode: "arrive" as const, place: "c:temple", culture: "Yotunn", folk, people: [], persons: [], count: 2, note: "the watch comes running" };
+    const walk = (refs: string[], over: Record<string, unknown> = {}) => answer({ members: refs.map((ref, n) => ({ ref, kind: n ? "guard" : "veteran", species: n ? "troll" : "Minotaur", stance: "fights", does: "Charges." })), standouts: [], ...over });
+    expect(crewProblems(input, walk(["n1", "p2", "n3"]) as any)).toEqual(["write exactly 2 walk-ins (got 3)", 'walk-in ref "p2" must be n1, n2, ...']);
+    const odd = walk([], { members: [{ ref: "n1", kind: "pirate", species: "dragon", stance: "fights", does: "x" }, { ref: "n2", kind: "guard", species: "troll", stance: "fights", does: "x" }] });
+    expect(crewProblems(input, odd as any)).toEqual(["n1: give a kind from the list", 'n1: species "dragon" is not one of the species given']);
+    const claude = new FakeClaude([walk(["n1", "n2"])]);
+    const crew = await writeCrew({ claude, input, world: "testland", id: "arrive-x" });
+    expect(claude.calls[0]!.prompt).toContain("Write 2 people who come into this place.");
+    expect(claude.calls[0]!.prompt).toContain("The GM's note: the watch comes running");
+    expect(claude.calls[0]!.prompt).toContain('- "guard fighter" (guard): guard club; power guard shout; reaction guard guard');
+    expect(crew.members.map((m) => [m.species, m.kind, m.rank, m.role, m.actorKey])).toEqual([["minotaur", "veteran", "veteran", "veteran fighter", "yotunn-minotaur-veteran"], ["troll", "guard", "soldier", "guard fighter", "yotunn-troll-guard"]]);
+    expect(crew.members[0]!.name).toBe(pickFolkOf(folk, "minotaur", "arrive-x|n1").name);
+    expect(crew.members[1]!.token).toBe("systems/dnd5e/tokens/giant/Troll.webp");
+    // Never the name of someone on record (nor their first name), nor of anyone already here.
+    const taken = pickFolkOf(folk, "minotaur", "arrive-x|n1").name;
+    const here = pickFolkOf(folk, "troll", "arrive-x|n2").name;
+    const again = await writeCrew({
+      claude: new FakeClaude([walk(["n1", "n2"])]), world: "testland", id: "arrive-x",
+      input: { ...input, persons: [{ id: "known", name: `${taken.split(" ")[0]} of Elsewhere` } as any], people: [{ seed: "s", name: here, species: "troll", kind: "commoner", role: "patron" }] },
+    });
+    expect(again.members[0]!.name.split(" ")[0]).not.toBe(taken.split(" ")[0]);
+    expect(again.members[1]!.name).not.toBe(here);
+  });
+
+  it("puts the DC into a power's text where Claude wrote 'against their DC'", async () => {
+    const { folk } = await crewWorld();
+    const input = { mode: "here" as const, place: "c:temple", culture: "Yotunn", folk, people: TEMPLE, persons: [VINNET as any] };
+    const loud = answer();
+    (loud.standouts[0] as any).power.text = "Anyone in the cone who fails against their DC is frightened.";
+    const crew = await writeCrew({ claude: new FakeClaude([loud]), input, world: "testland", id: "here-c-temple" });
+    expect(crew.members[0]!.stat.power?.text).toBe("Anyone in the cone who fails against DC 22 is frightened.");
+  });
+
+  it("companion: keeps a place's crew while its people are the same, writes it anew when they change or the GM asks", async () => {
+    const { data, dir } = await crewWorld();
+    const claude = new FakeClaude([answer()]);
+    const svc = new NemesisService(data, { claude });
+    const req = { world: "testland", mode: "here", townName: "Narkoc", place: "c:temple", scene: "Narkoc: Temple (Furniture)", people: TEMPLE };
+    const first = (await svc.call("nemesis.crew", req)) as any;
+    expect([first.existing, first.crew.id, first.crew.faction, first.crew.culture, Object.keys(first.actors)]).toEqual([false, "here-c-temple", "march", "Yotunn", ["p2"]]);
+    expect(first.folk.map((w: any) => w.key).sort()).toEqual(["yotunn-lizardfolk-acolyte", "yotunn-minotaur-commoner"]);
+    expect(first.fightV).toMatch(/^[0-9a-z]+$/);
+    const kept = (await svc.call("nemesis.crew", { ...req, people: [...TEMPLE.slice(0, 2), { seed: "Newcomer", name: "Kib", species: "kobold", kind: "commoner", role: "worshipper" }] })) as any;
+    expect([kept.existing, claude.calls.length]).toEqual([true, 1]);
+    // Most of the people changed: the crew is theirs no more.
+    const thief = (seed: string) => ({ seed, name: seed.toUpperCase(), species: "troll", kind: "thug", role: "thief" });
+    await svc.call("nemesis.crew", { ...req, people: [thief("a"), thief("b"), thief("c"), TEMPLE[0]] });
+    expect(claude.calls).toHaveLength(2);
+    await svc.call("nemesis.crew", { ...req, again: true });
+    expect(claude.calls).toHaveLength(3);
+    const got = (await svc.call("nemesis.crewGet", { world: "testland", place: "c:temple" })) as any;
+    expect([got.crew.id, got.existing, (await loadCrews(dir)).length]).toEqual(["here-c-temple", true, 1]);
+    await expect(svc.call("nemesis.crew", { world: "testland", mode: "arrive", place: "c:x", people: [] })).rejects.toThrow(/pick a faction/);
   });
 });
