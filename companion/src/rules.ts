@@ -31,7 +31,8 @@ export function sizeCap(rating: number): (typeof SIZES)[number] {
 
 export interface PersonLike {
   rank?: string;
-  static?: { hp?: number; powers?: Array<{ name: string }> };
+  /** offBand: the GM's reason this person's HP sits outside their rank's band; the band check then steps aside. */
+  static?: { hp?: number; powers?: Array<{ name: string }>; offBand?: string };
   dynamic?: { spheres?: Record<string, number>; only?: boolean; tricks?: Array<{ name: string; sphere: string; size: string }> };
 }
 
@@ -40,7 +41,7 @@ export function personRules(p: PersonLike): string[] {
   const errs: string[] = [];
   const band = p.rank && p.rank !== "unranked" ? HP_BANDS[p.rank as keyof typeof HP_BANDS] : undefined;
   const hp = p.static?.hp;
-  if (band && hp !== undefined && (hp < band[0] || hp > band[1])) errs.push(`$.static.hp: a ${p.rank} has ${band[0].toLocaleString("en")} to ${band[1].toLocaleString("en")} HP, not ${hp.toLocaleString("en")}`);
+  if (band && hp !== undefined && !p.static?.offBand?.trim() && (hp < band[0] || hp > band[1])) errs.push(`$.static.hp: a ${p.rank} has ${band[0].toLocaleString("en")} to ${band[1].toLocaleString("en")} HP, not ${hp.toLocaleString("en")}`);
   if (p.dynamic?.only && p.static?.powers?.length) errs.push("$.static.powers: this person uses only dynamic magic, so they have no static spells or innate powers");
   for (const [i, t] of (p.dynamic?.tricks ?? []).entries()) {
     const rating = p.dynamic?.spheres?.[t.sphere];

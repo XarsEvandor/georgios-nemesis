@@ -113,6 +113,7 @@ const STATIC: Schema = obj({
     save: ABILITY, dc: { type: "integer", minimum: 5, maximum: 40 }, dice: DICE, damageType: TEXT, recharge: { type: "integer", minimum: 2, maximum: 6 },
   }, ["name", "kind", "text", "counter"]), 6),
   trickDc: { type: "integer", minimum: 5, maximum: 40 },
+  offBand: { ...TEXT, description: "Why the GM set this person's HP outside their rank's band (the band check is skipped)" },
   traits: list(obj({ name: TEXT, when: { enum: ["passive", "reaction", "bonus"] }, text: TEXT }, ["name", "when", "text"]), 12),
   notes: TEXT,
 });

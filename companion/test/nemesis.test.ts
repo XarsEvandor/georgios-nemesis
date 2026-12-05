@@ -80,6 +80,8 @@ describe("world rules", () => {
     expect(HP_BANDS.archmage).toEqual([15_000, 20_000]);
     expect(personRules({ rank: "villager", static: { hp: 400 } })).toEqual([]);
     expect(personRules({ rank: "villager", static: { hp: 45 } })[0]).toMatch(/a villager has 300 to 600 HP, not 45/);
+    expect(personRules({ rank: "captain", static: { hp: 16_500, offBand: "GM: the muscle of the host, tougher than his general" } })).toEqual([]);
+    expect(personRules({ rank: "captain", static: { hp: 16_500, offBand: " " } })[0]).toMatch(/a captain has 4,000 to 7,000 HP/);
     expect(personRules({ rank: "unranked", static: { hp: 9_999_999 } })).toEqual([]);
   });
   it("gives a dynamic-only mage no static powers and caps tricks by Sphere rating", () => {
