@@ -105,7 +105,13 @@ const STATIC: Schema = obj({
     area: { enum: ["one", "line", "cone", "burst"] }, recharge: { type: "integer", minimum: 2, maximum: 6 }, text: TEXT,
   }, ["name", "save", "dc", "effect", "damageType", "area"]), 6),
   resistances: TEXTS,
+  // Old records only (legendary actions and resistances are gone from the game); never written now.
   legendary: obj({ actions: { type: "integer", minimum: 0, maximum: 5 }, resistances: { type: "integer", minimum: 0, maximum: 5 } }, ["actions", "resistances"]),
+  edges: list(obj({
+    name: TEXT, kind: { enum: ["lair", "trap", "decoy", "reaction", "phase"] }, text: TEXT, counter: TEXT,
+    source: obj({ name: TEXT, hp: { type: "integer", minimum: 0 }, ac: { type: "integer", minimum: 0, maximum: 40 } }, ["name"]),
+    save: ABILITY, dc: { type: "integer", minimum: 5, maximum: 40 }, dice: DICE, damageType: TEXT, recharge: { type: "integer", minimum: 2, maximum: 6 },
+  }, ["name", "kind", "text", "counter"]), 6),
   trickDc: { type: "integer", minimum: 5, maximum: 40 },
   notes: TEXT,
 });

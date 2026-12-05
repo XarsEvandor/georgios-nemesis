@@ -28,6 +28,7 @@ function card(over: Partial<Card> = {}): Card {
     attacks: [{ name: "Gore", kind: "melee", damageType: "piercing", text: "Horns lowered." }, { name: "Chain Flail", kind: "melee", damageType: "bludgeoning", text: "A length of anchor chain." }],
     powers: [{ name: "Bellow", save: "wis", effect: "frighten", damageType: "thunder", area: "cone", text: "A roar that shakes the planks." }],
     resistances: ["cold"],
+    edges: [{ name: "Harbour Bell", kind: "lair", text: "The watch-tower bell tolls and the harbour chain snaps taut across the quay, tripping everyone on it.", counter: "Cut the bell rope or smash the bell (in the tower, 30 ft up).", source: "the watch-tower bell", save: "dex", damageType: "bludgeoning" }],
     combatStyle: "Holds the line, then charges.", strength: "Immovable.", weakness: "Hates open water; he cannot swim.",
     art: "A broad minotaur with salt-crusted horns, iron harbour chain across a scarred chest, standing on a wet stone quay at dusk, lantern light.",
     notes: {
@@ -91,7 +92,8 @@ describe("balance", () => {
     expect(s.attacks.map((a) => a.toHit)).toEqual([kit.toHit, kit.toHit]);
     expect(Math.abs(average(s.attacks[0]!.dice) * kit.attacksPerRound - kit.damagePerRound)).toBeLessThanOrEqual(4);
     expect(s.powers[0]).toMatchObject({ name: "Bellow", dc: kit.dc, save: "wis", recharge: kit.recharge });
-    expect(s.legendary).toEqual(kit.legendary);
+    expect(s.legendary).toBeUndefined();
+    expect(s.edges).toEqual([{ name: "Harbour Bell", kind: "lair", text: card().edges![0]!.text, counter: card().edges![0]!.counter, source: { name: "the watch-tower bell", ...kit.edgeSource }, save: "dex", dc: kit.dc, dice: diceFor(kit.powerDamage * 0.6, 10), damageType: "bludgeoning" }]);
     expect(s.scores).toEqual({ str: 22, con: 20, wis: 15, cha: 13, dex: 13, int: 11 });
     expect(s.saves).toEqual(["str", "con", "wis"]);
   });
@@ -112,6 +114,16 @@ describe("balance", () => {
 
 describe("card rules", () => {
   const kit = kitFor("captain");
+  it("wants counterable edges in place of legendary actions: the rank's count, a counter, a source for lairs and traps", () => {
+    const e = card().edges![0]!;
+    expect(cardProblems(card({ edges: [] }), kit)).toEqual(["edges: a captain has 1 edges, not 0"]);
+    expect(cardProblems(card({ edges: [{ ...e, counter: " ", source: "" }] }), kit)).toEqual([
+      'edges: "Harbour Bell" must say how the party counters it',
+      'edges: "Harbour Bell" is a lair and must name its source on the map',
+    ]);
+    expect(cardProblems(card({ edges: [{ ...e, name: "Legendary Toll" }] }), kit)).toEqual(['edges: "Legendary Toll" reads as a legendary action or resistance; this game has none']);
+    for (const [rank, k] of Object.entries(KITS)) expect(k, rank).not.toHaveProperty("legendary");
+  });
   it("accepts a card that fits and names what breaks", () => {
     expect(cardProblems(card(), kit)).toEqual([]);
     const bad = card({
@@ -156,9 +168,13 @@ describe("generator", () => {
     expect(actor.img).toBe("systems/dnd5e/tokens/monstrosity/Minotaur.webp");
     expect(actor.system.attributes.hp.max).toBe((p.static as StatBlock).hp);
     const kit = kitFor("captain");
-    expect(actor.system.resources).toEqual({ legact: { max: kit.legendary.actions, spent: 0 }, legres: { max: kit.legendary.resistances, spent: 0 } });
+    expect(actor.system.resources).toEqual({ legact: { max: 0, spent: 0 }, legres: { max: 0, spent: 0 } });
     const names = (actor.items as Array<{ name: string }>).map((i) => i.name);
-    expect(names).toEqual(["Multiattack", "Gore", "Chain Flail", "Bellow", "Chain Tide (Matter Area)", "Iron Skin (Matter Personal)", "Gale Shove (Forces Personal)", "Dynamic Magic", "Legendary Resistance (1/Day)", "Legendary Action: Strike"]); // a captain has 1 legendary action: no 2-action Bend the World
+    expect(names).toEqual(["Multiattack", "Gore", "Chain Flail", "Bellow", "Chain Tide (Matter Area)", "Iron Skin (Matter Personal)", "Gale Shove (Forces Personal)", "Dynamic Magic", "Lair: Harbour Bell"]); // no legendary items, ever
+    const bell = (actor.items as any[]).find((i) => i.name === "Lair: Harbour Bell");
+    const bellAct = Object.values(bell.system.activities)[0] as any;
+    expect([bellAct.type, bellAct.activation.type, bellAct.save.ability, bellAct.save.dc.formula]).toEqual(["save", "lair", ["dex"], String(kit.dc)]);
+    expect(bell.system.description.value).toContain("Counter:");
     const gore = (actor.items as any[])[1];
     const act = Object.values(gore.system.activities)[0] as any;
     expect([act.type, act.attack.flat, act.attack.bonus, act.attack.ability]).toEqual(["attack", true, String(kitFor("captain").toHit), "none"]);

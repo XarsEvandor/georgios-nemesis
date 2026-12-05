@@ -48,11 +48,48 @@ export interface StatBlock {
   attacks: StatAttack[];
   powers: StatPower[];
   resistances: string[];
-  legendary: { actions: number; resistances: number };
+  /**
+   * What a boss has instead of legendary actions and resistances (the GM bans those: "cheap").
+   * Every edge is something the table can see coming and answer: a lair feature to break, a trap to
+   * spot, a decoy to see through, a reaction with a visible trigger, a phase with a visible cause.
+   */
+  edges?: StatEdge[];
+  /** Old records only: ignored, and written to the sheet as zero. */
+  legendary?: { actions: number; resistances: number };
   /** DC of the saves a trick's hazard allows. */
   trickDc?: number;
   /** Traits with no dice of their own: always on, a reaction or a bonus action (the fight book's). */
   traits?: StatTrait[];
+}
+
+export const EDGE_KINDS = ["lair", "trap", "decoy", "reaction", "phase"] as const;
+export type EdgeKind = (typeof EDGE_KINDS)[number];
+
+/** How each kind of edge runs at the table, for the sheet and the prompt. */
+export const EDGE_RULES: Record<EdgeKind, string> = {
+  lair: "On initiative 20 (losing ties), one lair feature acts, never the same one twice in a row. Break, silence or kill its source and it stops.",
+  trap: "Laid before the fight. Spotting it (Perception or Investigation at the DC) shows it; an action at the source (or a clever move) disarms or springs it safely.",
+  decoy: "A misdirection. An Insight, Perception or Investigation check at the DC, a hit or a touch shows it for what it is; once seen through it is spent until they spend an action to set it again.",
+  reaction: "A reaction on a trigger the table can see. Recharges on the die below; when it is down, the opening is there.",
+  phase: "A change at a moment the table can see coming (a threshold, a signal, a place). Its cause can be stopped or turned before it lands.",
+};
+
+export interface StatEdge {
+  name: string;
+  kind: EdgeKind;
+  /** What it does in play. */
+  text: string;
+  /** What gives it away and how the party stops, breaks or turns it. */
+  counter: string;
+  /** The thing on the map that carries it (a signal drum, a rampart, a powder line): break it and the edge ends. */
+  source?: { name: string; hp?: number; ac?: number };
+  /** Save it calls for, at `dc`, with `dice` of `damageType` (half on a success) when it hurts. */
+  save?: Ability;
+  dc?: number;
+  dice?: Dice;
+  damageType?: string;
+  /** Recharge on this or higher (d6); reactions only. */
+  recharge?: number;
 }
 
 export interface StatTrait {
@@ -189,6 +226,29 @@ function traitItem(personId: string, t: StatTrait) {
   return feat(`${personId}:trait:${t.name}`, t.name, html, { [act._id]: act });
 }
 
+const EDGE_ACTIVATION: Record<EdgeKind, string> = { lair: "lair", trap: "special", decoy: "special", reaction: "reaction", phase: "special" };
+const EDGE_LABEL: Record<EdgeKind, string> = { lair: "Lair", trap: "Trap", decoy: "Decoy", reaction: "Reaction", phase: "Phase" };
+
+/** An edge as a feat: what it does, its numbers, its source, how the party counters it. */
+export function edgeItem(personId: string, e: StatEdge) {
+  const key = `${personId}:edge:${e.name}`;
+  const id = fid(key);
+  const activation = { type: EDGE_ACTIVATION[e.kind] ?? "special", value: null, override: false, condition: "" };
+  const hurts = !!(e.dice && e.damageType && e.damageType !== "none");
+  const act = e.save
+    ? {
+        ...activityBase(fid(`${id}:s`), "save", activation),
+        damage: { parts: hurts ? [part(e.dice!, e.damageType!)] : [], onSave: hurts ? "half" : "none" },
+        save: { ability: [e.save], dc: { calculation: "", formula: String(e.dc ?? 10) } },
+      }
+    : activityBase(fid(`${id}:u`), "utility", activation);
+  if (e.recharge) act.consumption.targets = [{ type: "itemUses", value: "1", target: "", scaling: {} }];
+  const src = e.source ? `<p><strong>Source:</strong> ${esc(e.source.name)}${e.source.ac || e.source.hp ? ` (${[e.source.ac ? `AC ${e.source.ac}` : "", e.source.hp ? `${e.source.hp} HP` : ""].filter(Boolean).join(", ")})` : ""}. Break it and this stops.</p>` : "";
+  const nums = e.save ? `<p><em>${e.save.toUpperCase()} save, DC ${e.dc ?? 10}.</em>${hurts ? ` ${average(e.dice!)} (${formula(e.dice!)}) ${esc(e.damageType)} damage, half on a success.` : ""}${e.recharge ? ` Recharge ${e.recharge}-6.` : ""}</p>` : e.recharge ? `<p><em>Recharge ${e.recharge}-6.</em></p>` : "";
+  const html = `<p>${esc(e.text)}</p>${nums}${src}<p><strong>Counter:</strong> ${esc(e.counter)}</p><p><em>${esc(EDGE_RULES[e.kind] ?? "")}</em></p>`;
+  return feat(key, `${EDGE_LABEL[e.kind] ?? "Edge"}: ${e.name}`, html, { [act._id]: act }, e.recharge ? { uses: { spent: 0, recovery: [{ period: "recharge", formula: String(e.recharge), type: "recoverAll" }], max: "1" } } : {});
+}
+
 const li = (label: string, text: unknown) => (text ? `<li><strong>${esc(label)}:</strong> ${esc(text)}</li>` : "");
 
 /** The Dynamic Magic item: the rules in brief, then the person's paradigm and what each Sphere can do. */
@@ -231,11 +291,7 @@ export function actorData(person: NRecord, o: { world: string; img: string; toke
   if (tricks.length) {
     items.push(utility(person.id, "dynamic", "Dynamic Magic", dynamicHtml(person, spheres), { type: "special", value: null, override: false, condition: "" }));
   }
-  if (s.legendary.resistances) items.push(utility(person.id, "legres", `Legendary Resistance (${s.legendary.resistances}/Day)`, "<p>When this creature fails a saving throw, it can choose to succeed instead.</p>", { type: "special", value: null, override: false, condition: "fails a saving throw" }, { target: "resources.legres.value", value: "1" }));
-  if (s.legendary.actions) {
-    if (s.attacks.length) items.push(utility(person.id, "leg-strike", "Legendary Action: Strike", `<p>One attack (${esc(s.attacks.map((a) => a.name).join(" or "))}).</p>`, { type: "legendary", value: 1, override: false, condition: "" }, { target: "resources.legact.value", value: "1" }));
-    if (tricks.length && s.legendary.actions >= 2) items.push(utility(person.id, "leg-bend", "Legendary Action: Bend the World (Costs 2 Actions)", "<p>One dynamic-magic trick of Area size or smaller.</p>", { type: "legendary", value: 2, override: false, condition: "" }, { target: "resources.legact.value", value: "2" }));
-  }
+  for (const e of s.edges ?? []) items.push(edgeItem(person.id, e));
   const ab = (k: string) => ({ value: s.scores[k as Ability], proficient: s.saves.includes(k as Ability) ? 1 : 0, max: null, bonuses: { check: "", save: "" } });
   const bio = `${person.look ? `<p>${esc(person.look)}</p>` : ""}${person.facts?.length ? `<ul>${person.facts.map((f: string) => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}${fightHtml(person)}`;
   return {
@@ -250,7 +306,8 @@ export function actorData(person: NRecord, o: { world: string; img: string; toke
         movement: { walk: s.speed.walk, fly: s.speed.fly ?? null, swim: s.speed.swim ?? null, climb: s.speed.climb ?? null, units: "ft", hover: false },
       },
       details: { cr: s.cr, type: { value: "humanoid", custom: "", subtype: person.species ?? "" }, biography: { value: bio, public: "" }, alignment: "" },
-      resources: { legact: { max: s.legendary.actions, spent: 0 }, legres: { max: s.legendary.resistances, spent: 0 } },
+      // No legendary actions or resistances in this game (the GM's rule): always zero, so a rebuilt actor loses old ones.
+      resources: { legact: { max: 0, spent: 0 }, legres: { max: 0, spent: 0 } },
       traits: { size: s.size, dr: { value: s.resistances, bypasses: [], custom: "" }, di: { value: [], bypasses: [], custom: "" }, dv: { value: [], bypasses: [], custom: "" }, ci: { value: [], custom: "" }, languages: { value: ["common"], custom: "" } },
     },
     prototypeToken: {

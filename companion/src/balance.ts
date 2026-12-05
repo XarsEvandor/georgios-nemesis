@@ -9,7 +9,8 @@
  */
 
 import type { Card } from "./card";
-import type { Ability, Dice, StatAttack, StatBlock, StatPower } from "./actor";
+import type { Ability, Dice, StatAttack, StatBlock, StatEdge, StatPower } from "./actor";
+import { EDGE_RULES } from "./actor";
 import { HP_BANDS } from "./rules";
 
 export type Rank = "villager" | "soldier" | "veteran" | "captain" | "general" | "archmage" | "monarch";
@@ -31,7 +32,13 @@ export interface RankKit {
   powerDamage: number;
   /** Innate powers recharge on this or higher (d6). */
   recharge: number;
-  legendary: { actions: number; resistances: number };
+  /**
+   * Edges in place of legendary actions and resistances (banned: the GM finds them cheap): fewest and
+   * most. Each is a lair feature, trap, decoy, reaction or phase the party can see and counter.
+   */
+  edges: [number, number];
+  /** HP and AC of a lair feature or trap that carries an edge: a few hits from one PC break it. */
+  edgeSource: { hp: number; ac: number };
   /** Number of proficient saving throws and the size of the bonus they get. */
   saves: { count: number; bonus: number };
   /** Six ability scores, strongest first; the card's ability order says which ability gets which. */
@@ -49,20 +56,21 @@ export interface RankKit {
  * - Wallachia 1's chiefs (the general's rung before the x10 HP) hit at +22 for about 150 a round,
  *   DC 29 to 30, AC 24 to 28. The general keeps that offence; the ranks below step down.
  * - Hard, not hopeless: a general drops the softest PC (128 HP) in about a round of full hits, never
- *   two of them; legendary actions stay few for that reason. Legendary resistances stop one DC 31
- *   Banishment from ending a fight.
+ *   two of them. No legendary actions or resistances (GM, 2026-12-05: "cheap"): bosses get edges
+ *   the party can counter instead (lair features with HP, traps, decoys, reactions on recharge, phases).
+ *   Banishment and the like are answered in the fiction: a bodyguard, a ward on a breakable object.
  * - Party sustained damage is about 670 a round against AC 25 (1,200 to 1,500 with summons): a
  *   huge boss (15,000 to 20,000 HP) lasts 22 to 30 rounds of that, less with summons, novas,
  *   Caelia's 10% detonations and above all dynamic-magic hazards (TRICK_DAMAGE).
  */
 export const KITS: Record<Rank, Omit<RankKit, "rank" | "hp">> = {
-  villager: { cr: 5, ac: 15, toHit: 10, attacksPerRound: 1, damagePerRound: 20, dc: 16, powers: 0, powerDamage: 0, recharge: 6, legendary: { actions: 0, resistances: 0 }, saves: { count: 1, bonus: 6 }, scores: [16, 14, 12, 10, 10, 8], spheres: { count: [1, 1], max: 2 }, tricks: [1, 1], mayBeDynamicOnly: false },
-  soldier: { cr: 9, ac: 18, toHit: 13, attacksPerRound: 2, damagePerRound: 45, dc: 19, powers: 1, powerDamage: 35, recharge: 6, legendary: { actions: 0, resistances: 0 }, saves: { count: 2, bonus: 8 }, scores: [18, 16, 13, 11, 11, 9], spheres: { count: [1, 2], max: 2 }, tricks: [2, 2], mayBeDynamicOnly: false },
-  veteran: { cr: 13, ac: 20, toHit: 16, attacksPerRound: 2, damagePerRound: 75, dc: 22, powers: 1, powerDamage: 55, recharge: 5, legendary: { actions: 0, resistances: 1 }, saves: { count: 2, bonus: 10 }, scores: [20, 18, 14, 12, 12, 10], spheres: { count: [2, 2], max: 3 }, tricks: [3, 3], mayBeDynamicOnly: false },
-  captain: { cr: 17, ac: 22, toHit: 19, attacksPerRound: 3, damagePerRound: 110, dc: 25, powers: 2, powerDamage: 80, recharge: 5, legendary: { actions: 1, resistances: 1 }, saves: { count: 3, bonus: 12 }, scores: [22, 20, 15, 13, 13, 11], spheres: { count: [2, 3], max: 3 }, tricks: [3, 4], mayBeDynamicOnly: false },
-  general: { cr: 22, ac: 24, toHit: 22, attacksPerRound: 3, damagePerRound: 150, dc: 28, powers: 2, powerDamage: 110, recharge: 5, legendary: { actions: 2, resistances: 2 }, saves: { count: 4, bonus: 14 }, scores: [26, 22, 16, 14, 14, 12], spheres: { count: [3, 3], max: 4 }, tricks: [3, 4], mayBeDynamicOnly: false },
-  archmage: { cr: 26, ac: 22, toHit: 20, attacksPerRound: 2, damagePerRound: 100, dc: 30, powers: 2, powerDamage: 120, recharge: 5, legendary: { actions: 3, resistances: 3 }, saves: { count: 4, bonus: 16 }, scores: [28, 22, 16, 14, 14, 12], spheres: { count: [3, 4], max: 5 }, tricks: [4, 4], mayBeDynamicOnly: true },
-  monarch: { cr: 26, ac: 25, toHit: 22, attacksPerRound: 3, damagePerRound: 160, dc: 28, powers: 2, powerDamage: 110, recharge: 5, legendary: { actions: 3, resistances: 3 }, saves: { count: 4, bonus: 15 }, scores: [26, 24, 18, 16, 16, 14], spheres: { count: [2, 3], max: 4 }, tricks: [3, 4], mayBeDynamicOnly: false },
+  villager: { cr: 5, ac: 15, toHit: 10, attacksPerRound: 1, damagePerRound: 20, dc: 16, powers: 0, powerDamage: 0, recharge: 6, edges: [0, 0], edgeSource: { hp: 0, ac: 0 }, saves: { count: 1, bonus: 6 }, scores: [16, 14, 12, 10, 10, 8], spheres: { count: [1, 1], max: 2 }, tricks: [1, 1], mayBeDynamicOnly: false },
+  soldier: { cr: 9, ac: 18, toHit: 13, attacksPerRound: 2, damagePerRound: 45, dc: 19, powers: 1, powerDamage: 35, recharge: 6, edges: [0, 0], edgeSource: { hp: 0, ac: 0 }, saves: { count: 2, bonus: 8 }, scores: [18, 16, 13, 11, 11, 9], spheres: { count: [1, 2], max: 2 }, tricks: [2, 2], mayBeDynamicOnly: false },
+  veteran: { cr: 13, ac: 20, toHit: 16, attacksPerRound: 2, damagePerRound: 75, dc: 22, powers: 1, powerDamage: 55, recharge: 5, edges: [0, 1], edgeSource: { hp: 80, ac: 15 }, saves: { count: 2, bonus: 10 }, scores: [20, 18, 14, 12, 12, 10], spheres: { count: [2, 2], max: 3 }, tricks: [3, 3], mayBeDynamicOnly: false },
+  captain: { cr: 17, ac: 22, toHit: 19, attacksPerRound: 3, damagePerRound: 110, dc: 25, powers: 2, powerDamage: 80, recharge: 5, edges: [1, 1], edgeSource: { hp: 120, ac: 17 }, saves: { count: 3, bonus: 12 }, scores: [22, 20, 15, 13, 13, 11], spheres: { count: [2, 3], max: 3 }, tricks: [3, 4], mayBeDynamicOnly: false },
+  general: { cr: 22, ac: 24, toHit: 22, attacksPerRound: 3, damagePerRound: 150, dc: 28, powers: 2, powerDamage: 110, recharge: 5, edges: [2, 2], edgeSource: { hp: 200, ac: 19 }, saves: { count: 4, bonus: 14 }, scores: [26, 22, 16, 14, 14, 12], spheres: { count: [3, 3], max: 4 }, tricks: [3, 4], mayBeDynamicOnly: false },
+  archmage: { cr: 26, ac: 22, toHit: 20, attacksPerRound: 2, damagePerRound: 100, dc: 30, powers: 2, powerDamage: 120, recharge: 5, edges: [2, 3], edgeSource: { hp: 300, ac: 18 }, saves: { count: 4, bonus: 16 }, scores: [28, 22, 16, 14, 14, 12], spheres: { count: [3, 4], max: 5 }, tricks: [4, 4], mayBeDynamicOnly: true },
+  monarch: { cr: 26, ac: 25, toHit: 22, attacksPerRound: 3, damagePerRound: 160, dc: 28, powers: 2, powerDamage: 110, recharge: 5, edges: [2, 3], edgeSource: { hp: 300, ac: 20 }, saves: { count: 4, bonus: 15 }, scores: [26, 24, 18, 16, 16, 14], spheres: { count: [2, 3], max: 4 }, tricks: [3, 4], mayBeDynamicOnly: false },
 };
 
 /**
@@ -94,7 +102,8 @@ export function kitText(k: RankKit): string {
     `Dynamic magic: ${k.spheres.count[0] === k.spheres.count[1] ? k.spheres.count[0] : `${k.spheres.count[0]} to ${k.spheres.count[1]}`} Sphere(s), each rated 1 to ${k.spheres.max}; ${k.tricks[0] === k.tricks[1] ? k.tricks[0] : `${k.tricks[0]} to ${k.tricks[1]}`} signature trick(s).`,
     k.mayBeDynamicOnly ? "They may fight with dynamic magic alone (then give no attacks and no innate powers)." : `One to three attacks (weapons or natural); they make ${k.attacksPerRound} a round.`,
     k.powers ? `Up to ${k.powers} innate power(s) that call for a saving throw.` : "No innate powers.",
-    k.legendary.actions || k.legendary.resistances ? `They are legendary: ${k.legendary.actions} legendary action(s), ${k.legendary.resistances} legendary resistance(s).` : "",
+    "No legendary actions and no legendary resistances, ever.",
+    k.edges[1] ? `${k.edges[0] === k.edges[1] ? k.edges[0] : `${k.edges[0]} to ${k.edges[1]}`} edge(s) in their place: each a ${Object.keys(EDGE_RULES).join(", ")} that the party can see and counter. ${Object.entries(EDGE_RULES).map(([kind, rule]) => `${kind}: ${rule}`).join(" ")}` : "No edges.",
   ].filter(Boolean).join(" ");
 }
 
@@ -166,6 +175,19 @@ export function buildStatBlock(card: Card, kit: RankKit, rand: () => number): St
   return {
     hp: Math.min(hi, Math.max(lo, hp)), ac: kit.ac, cr: kit.cr, size: sizeOf(card.species), speed: speedOf(card.species),
     scores, saves, attacksPerRound: attacks.length ? kit.attacksPerRound : 0, attacks, powers,
-    resistances: card.resistances, legendary: kit.legendary, trickDc: kit.dc,
+    resistances: card.resistances, edges: (card.edges ?? []).slice(0, kit.edges[1]).map((e) => edgeStat(e, kit)), trickDc: kit.dc,
+  };
+}
+
+/** A card's edge with the kit's numbers: the DC, damage for one that hurts, a source's HP and AC, a reaction's recharge. */
+export function edgeStat(e: NonNullable<Card["edges"]>[number], kit: RankKit): StatEdge {
+  const save = e.save && e.save !== "none" ? e.save : undefined;
+  const hurts = !!save && !!e.damageType && e.damageType !== "none";
+  return {
+    name: e.name, kind: e.kind, text: e.text, counter: e.counter,
+    ...(e.source?.trim() ? { source: { name: e.source.trim(), ...(kit.edgeSource.hp ? kit.edgeSource : {}) } } : {}),
+    ...(save ? { save, dc: kit.dc } : {}),
+    ...(hurts ? { dice: diceFor(kit.powerDamage * 0.6, 10), damageType: e.damageType } : {}),
+    ...(e.kind === "reaction" ? { recharge: kit.recharge } : {}),
   };
 }

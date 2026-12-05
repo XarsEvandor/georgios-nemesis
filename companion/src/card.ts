@@ -15,6 +15,8 @@ export const DAMAGE_TYPES = ["acid", "bludgeoning", "cold", "fire", "force", "li
 export const SAVES = ["str", "dex", "con", "int", "wis", "cha"] as const;
 export const POWER_EFFECTS = ["damage", "charm", "frighten", "curse", "restrain", "poison", "blind", "stun", "push"] as const;
 export const AREAS = ["one", "line", "cone", "burst"] as const;
+/** Kinds of edge (actor.ts EDGE_KINDS): what a boss has in place of legendary actions and resistances. */
+export const EDGE_KINDS = ["lair", "trap", "decoy", "reaction", "phase"] as const;
 
 export interface Card {
   name: string;
@@ -37,6 +39,8 @@ export interface Card {
   attacks: Array<{ name: string; kind: "melee" | "ranged"; damageType: (typeof DAMAGE_TYPES)[number]; text: string }>;
   powers: Array<{ name: string; save: (typeof SAVES)[number]; effect: (typeof POWER_EFFECTS)[number]; damageType: (typeof DAMAGE_TYPES)[number] | "none"; area: (typeof AREAS)[number]; text: string }>;
   resistances: Array<(typeof DAMAGE_TYPES)[number]>;
+  /** Counterable edges in place of legendary actions and resistances; numbers are added later. */
+  edges?: Array<{ name: string; kind: (typeof EDGE_KINDS)[number]; text: string; counter: string; source: string; save: (typeof SAVES)[number] | "none"; damageType: (typeof DAMAGE_TYPES)[number] | "none" }>;
   combatStyle: string;
   strength: string;
   weakness: string;
@@ -59,7 +63,7 @@ const strs = (description: string) => ({ type: "array", items: { type: "string" 
 export const CARD_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["name", "species", "sex", "look", "role", "personality", "wants", "fears", "beliefs", "worldview", "toughness", "abilities", "spheres", "tricks", "attacks", "powers", "resistances", "combatStyle", "strength", "weakness", "art", "notes"],
+  required: ["name", "species", "sex", "look", "role", "personality", "wants", "fears", "beliefs", "worldview", "toughness", "abilities", "spheres", "tricks", "attacks", "powers", "resistances", "edges", "combatStyle", "strength", "weakness", "art", "notes"],
   properties: {
     name: str("Personal name, in the style of the faction's culture; a title may follow"),
     aliases: strs("Other names people use: epithets, titles, nicknames"),
@@ -109,6 +113,22 @@ export const CARD_SCHEMA = {
       },
     },
     resistances: { type: "array", items: { enum: [...DAMAGE_TYPES] }, description: "Damage types their kind shrugs off; none to three" },
+    edges: {
+      type: "array",
+      description: "What they have IN PLACE of legendary actions and legendary resistances (this game has none of those). Each edge is a mechanic the party can see coming and counter: a lair feature on the battlefield (signallers, a war drum, a brazier, a rampart, a machine) that acts on initiative 20 until broken or silenced; a trap laid before the fight that can be spotted and disarmed; a decoy that a check or a hit sees through; a reaction with a trigger the table can see; a phase change with a visible cause that can be stopped. Fit their paradigm, tricks and troops. How many: see the rank. Numbers are added later",
+      items: {
+        type: "object", additionalProperties: false, required: ["name", "kind", "text", "counter", "source", "save", "damageType"],
+        properties: {
+          name: str("Short, evocative"),
+          kind: { enum: [...EDGE_KINDS] },
+          text: str("What it does in play, one or two sentences"),
+          counter: str("What gives it away and how the party stops it: what to break, kill, silence, spot, check or do. Concrete and reachable in a fight"),
+          source: str("The thing on the map that carries it (a lair feature or a trap must have one; a decoy or reaction may name one, else empty)"),
+          save: { enum: [...SAVES, "none"], description: "The save it calls for, or none" },
+          damageType: { enum: [...DAMAGE_TYPES, "none"], description: "Damage it deals on a failed save, or none" },
+        },
+      },
+    },
     combatStyle: str("How they fight, one or two sentences"),
     strength: str("Their greatest edge in a fight"),
     weakness: str("A real weakness the party could find and use"),
@@ -207,6 +227,14 @@ export function cardProblems(card: Card, kit: RankKit): string[] {
     if (card.attacks.length < 1 || card.attacks.length > 3) errs.push(`attacks: one to three attacks, not ${card.attacks.length}`);
   }
   if (card.powers.length > kit.powers) errs.push(`powers: a ${kit.rank} has at most ${kit.powers} innate powers, not ${card.powers.length}`);
+  const edges = card.edges ?? [];
+  const [emin, emax] = kit.edges;
+  if (edges.length < emin || edges.length > emax) errs.push(`edges: a ${kit.rank} has ${emin === emax ? emin : `${emin} to ${emax}`} edges, not ${edges.length}`);
+  for (const e of edges) {
+    if (!e.counter?.trim()) errs.push(`edges: "${e.name}" must say how the party counters it`);
+    if ((e.kind === "lair" || e.kind === "trap") && !e.source?.trim()) errs.push(`edges: "${e.name}" is a ${e.kind} and must name its source on the map`);
+    if (/legendary/i.test(`${e.name} ${e.text}`)) errs.push(`edges: "${e.name}" reads as a legendary action or resistance; this game has none`);
+  }
   if (card.resistances.length > 3) errs.push(`resistances: at most three, not ${card.resistances.length}`);
   if (!card.art?.trim()) errs.push("art: the portrait prompt is empty");
   const n = card.notes;
