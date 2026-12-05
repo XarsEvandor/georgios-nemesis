@@ -244,7 +244,10 @@ export function edgeItem(personId: string, e: StatEdge) {
     : activityBase(fid(`${id}:u`), "utility", activation);
   if (e.recharge) act.consumption.targets = [{ type: "itemUses", value: "1", target: "", scaling: {} }];
   const src = e.source ? `<p><strong>Source:</strong> ${esc(e.source.name)}${e.source.ac || e.source.hp ? ` (${[e.source.ac ? `AC ${e.source.ac}` : "", e.source.hp ? `${e.source.hp} HP` : ""].filter(Boolean).join(", ")})` : ""}. Break it and this stops.</p>` : "";
-  const nums = e.save ? `<p><em>${e.save.toUpperCase()} save, DC ${e.dc ?? 10}.</em>${hurts ? ` ${average(e.dice!)} (${formula(e.dice!)}) ${esc(e.damageType)} damage, half on a success.` : ""}${e.recharge ? ` Recharge ${e.recharge}-6.` : ""}</p>` : e.recharge ? `<p><em>Recharge ${e.recharge}-6.</em></p>` : "";
+  const check = e.kind === "trap" ? "Spotting it" : e.kind === "decoy" ? "Seeing through it" : "Checks against it";
+  const nums = e.save
+    ? `<p><em>${e.save.toUpperCase()} save, DC ${e.dc ?? 10}.</em>${hurts ? ` ${average(e.dice!)} (${formula(e.dice!)}) ${esc(e.damageType)} damage, half on a success.` : ""}${e.recharge ? ` Recharge ${e.recharge}-6.` : ""}${e.kind === "trap" || e.kind === "decoy" ? ` ${check}: DC ${e.dc ?? 10}.` : ""}</p>`
+    : e.dc || e.recharge ? `<p><em>${e.dc ? `${check}: DC ${e.dc}.` : ""}${e.recharge ? ` Recharge ${e.recharge}-6.` : ""}</em></p>` : "";
   const html = `<p>${esc(e.text)}</p>${nums}${src}<p><strong>Counter:</strong> ${esc(e.counter)}</p><p><em>${esc(EDGE_RULES[e.kind] ?? "")}</em></p>`;
   return feat(key, `${EDGE_LABEL[e.kind] ?? "Edge"}: ${e.name}`, html, { [act._id]: act }, e.recharge ? { uses: { spent: 0, recovery: [{ period: "recharge", formula: String(e.recharge), type: "recoverAll" }], max: "1" } } : {});
 }

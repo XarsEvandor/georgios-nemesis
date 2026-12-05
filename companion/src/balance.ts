@@ -186,7 +186,8 @@ export function edgeStat(e: NonNullable<Card["edges"]>[number], kit: RankKit): S
   return {
     name: e.name, kind: e.kind, text: e.text, counter: e.counter,
     ...(e.source?.trim() ? { source: { name: e.source.trim(), ...(kit.edgeSource.hp ? kit.edgeSource : {}) } } : {}),
-    ...(save ? { save, dc: kit.dc } : {}),
+    // The DC is there for every edge: the save it calls for, or the check that spots a trap or sees through a decoy.
+    ...(save ? { save } : {}), dc: kit.dc,
     ...(hurts ? { dice: diceFor(kit.powerDamage * 0.6, 10), damageType: e.damageType } : {}),
     ...(e.kind === "reaction" ? { recharge: kit.recharge } : {}),
   };
