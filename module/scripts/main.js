@@ -392,14 +392,29 @@ Hooks.once("init", () => {
 
 // The "Georgios' Modules" toolbar group, shared with the other Georgios modules: whichever loads
 // first makes it, and fixed orders keep the buttons in place either way.
+/**
+ * The "Georgios: Fights" toolbar group, shared by the fight modules (Nemesis, Horde, Turn Timer, Loot):
+ * whichever loads first makes it. Its Select tool keeps the token layer live, so tokens are picked here.
+ */
+function fightsGroup(controls) {
+  return (controls.georgiosFights ??= {
+    name: "georgiosFights", title: "Georgios: Fights", icon: "fa-solid fa-swords", visible: true,
+    order: Math.max(0, ...Object.values(controls).map((c) => c.order ?? 0)) + 1,
+    activeTool: "select",
+    onChange: (_event, active) => {
+      if (!active || !canvas.ready || canvas.tokens?.active) return;
+      canvas.tokens.activate();
+      setTimeout(() => ui.controls.activate({ control: "georgiosFights", tool: "select" }), 0);
+    },
+    tools: { select: { name: "select", order: 0, title: "Select tokens (drag a box; Shift adds)", icon: "fa-solid fa-expand", interaction: true, control: true, visible: true } },
+  });
+}
+
 Hooks.on("getSceneControlButtons", (controls) => {
   if (!game.user.isGM) return;
-  const group = (controls.georgios ??= {
-    name: "georgios", title: "Georgios' Modules", icon: "georgios-lion", visible: true, tools: {},
-    order: Math.max(0, ...Object.values(controls).map((c) => c.order ?? 0)) + 1,
-  });
-  group.tools.georgiosNemesis = { name: "georgiosNemesis", title: "GN.Open", icon: "fa-solid fa-chess-king", order: 5, button: true, visible: true, onChange: () => openBoard() };
-  group.tools.georgiosCrew = { name: "georgiosCrew", title: "GN.Crew.Tool", icon: "fa-solid fa-people-group", order: 6, button: true, visible: true, onChange: () => crewDialog() };
+  const group = fightsGroup(controls);
+  group.tools.georgiosNemesis = { name: "georgiosNemesis", title: "GN.Open", icon: "fa-solid fa-chess-king", order: 8, button: true, visible: true, onChange: () => openBoard() };
+  group.tools.georgiosCrew = { name: "georgiosCrew", title: "GN.Crew.Tool", icon: "fa-solid fa-people-group", order: 9, button: true, visible: true, onChange: () => crewDialog() };
 });
 
 /** The Nemesis world this Foundry world plays in (the one its Map Maker scenes come from), or null. */
