@@ -57,7 +57,7 @@ Claude runs through your Claude Code (the binary bundled with the VS Code extens
 
    With a Map Maker world of that id beside this repo, the import reads it (`--mapmaker <folder>` points elsewhere, `--from azgaar` skips it). Without one, the Azgaar export alone gives the realms and towns, and `--lore <file>` may add the rulers.
    Seeds go in `data/worlds/<id>/seeds/*.json` (or `--seed <file>`). Each applies once, so the GM's later edits survive. `data/` is git-ignored: seeds hold the GM's secrets.
-3. Start the companion: `npm run serve`, or the board's Start button through Georgios' launcher (its `config.json` needs a `nemesis` service). Then press the crown in the Georgios' Modules toolbar group.
+3. Start the companion: `npm run serve`, or the board's Start button through Georgios' launcher (its `config.json` needs a `nemesis` service). Then press the crown in the **Georgios: Fights** toolbar group (the swords).
 
 ## Layout
 
@@ -88,4 +88,4 @@ npm run typecheck
 
 ## Credits
 
-The lion on the "Georgios' Modules" toolbar group is by Lorc, from [game-icons.net](https://game-icons.net), under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+The lion in `assets/lion.svg` is by Lorc, from [game-icons.net](https://game-icons.net), under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
