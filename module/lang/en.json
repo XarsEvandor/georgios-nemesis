@@ -41,6 +41,7 @@
     "PeopleOfNote": "People of note",
     "Rank": {
       "villager": "villager",
+      "guard": "guard",
       "soldier": "soldier",
       "veteran": "veteran",
       "captain": "captain",
@@ -254,7 +255,7 @@
       "Lines": "What they shout",
       "OwnCard": "their own card",
       "Stat": "AC {ac} · HP {hp} · +{hit} to hit · {n} attack(s) a round, about {dmg} damage · DC {dc}",
-      "Trick": "{sphere}, {size}: succeeds on {line}+ on a d20",
+      "Trick": "{sphere}, {intensity} {size}: succeeds on {line}+ on a d20",
       "FromNote": "Written from the GM's note: {note}"
     }
   }

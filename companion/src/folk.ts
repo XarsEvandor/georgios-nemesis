@@ -455,16 +455,15 @@ function pickIn(c: FolkCulture, sp: FolkSpecies, pick: <T>(xs: T[]) => T): FolkP
   };
 }
 
-/** HP of a background townsperson: the GM's villager 400, the middle of the band above that. */
+/** HP of a background townsperson: the middle of their rank's band (a villager 25). */
 export function folkHp(rank: Rank): number {
-  if (rank === "villager") return 400;
   const [lo, hi] = kitFor(rank).hp;
   return Math.round((lo + hi) / 2 / 10) * 10;
 }
 
 export const folkActorKey = (culture: string, species: string, rank: Rank) => `${slug(culture)}-${slug(species)}-${rank}`;
 
-const RANK_WORD: Partial<Record<Rank, string>> = { villager: "townsfolk", soldier: "guard or tough", veteran: "veteran" };
+const RANK_WORD: Partial<Record<Rank, string>> = { villager: "townsfolk", guard: "guard or tough", soldier: "soldier", veteran: "veteran" };
 
 /**
  * The shared actor of one species at one rank, for background townsfolk: the rank's numbers, one

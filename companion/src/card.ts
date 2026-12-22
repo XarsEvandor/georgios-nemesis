@@ -7,7 +7,7 @@
  * reads that; limits that need numbers are checked afterwards by cardProblems().
  */
 
-import { SIZES, SPHERES } from "./schema";
+import { INTENSITIES, SIZES, SPHERES } from "./schema";
 import type { Ability } from "./actor";
 import type { RankKit } from "./balance";
 
@@ -35,7 +35,7 @@ export interface Card {
   /** Their six abilities, strongest first, each once; the balance table's scores land in this order. */
   abilities: Ability[];
   spheres: Array<{ sphere: (typeof SPHERES)[number]; rating: number }>;
-  tricks: Array<{ name: string; sphere: (typeof SPHERES)[number]; size: (typeof SIZES)[number]; text: string; vsMages: string }>;
+  tricks: Array<{ name: string; sphere: (typeof SPHERES)[number]; size: (typeof SIZES)[number]; intensity: (typeof INTENSITIES)[number]; text: string; vsMages: string }>;
   attacks: Array<{ name: string; kind: "melee" | "ranged"; damageType: (typeof DAMAGE_TYPES)[number]; text: string }>;
   powers: Array<{ name: string; save: (typeof SAVES)[number]; effect: (typeof POWER_EFFECTS)[number]; damageType: (typeof DAMAGE_TYPES)[number] | "none"; area: (typeof AREAS)[number]; text: string }>;
   resistances: Array<(typeof DAMAGE_TYPES)[number]>;
@@ -81,13 +81,14 @@ export const CARD_SCHEMA = {
     spheres: { type: "array", items: { type: "object", additionalProperties: false, required: ["sphere", "rating"], properties: { sphere: { enum: [...SPHERES] }, rating: { type: "integer", description: "1 to 5, within the rank's limit" } } } },
     tricks: {
       type: "array",
-      description: "Signature dynamic-magic tricks, each with its Sphere and size",
+      description: "Signature dynamic-magic tricks, each with its Sphere, size and intensity",
       items: {
-        type: "object", additionalProperties: false, required: ["name", "sphere", "size", "text", "vsMages"],
+        type: "object", additionalProperties: false, required: ["name", "sphere", "size", "intensity", "text", "vsMages"],
         properties: {
           name: str("Short, evocative"),
           sphere: { enum: [...SPHERES] },
           size: { enum: [...SIZES], description: "Personal, Area, Environment or Cataclysm; no bigger than the Sphere rating allows" },
+          intensity: { enum: [...INTENSITIES], description: "How hard it hits: Minor, Moderate, Major, Massive or Ruinous; no higher than the Sphere rating (Minor 1 .. Ruinous 5)" },
           text: str("What the trick does, one or two sentences, fitting the worldview"),
           vsMages: str("How it hurts or hinders a mage THROUGH THE WORLD (ground, air, fire, water, light, soldiers, objects); direct magic on a mage's body or mind does nothing"),
         },
@@ -218,6 +219,8 @@ export function cardProblems(card: Card, kit: RankKit): string[] {
     const rating = card.spheres.find((s) => s.sphere === t.sphere)?.rating;
     if (!rating) errs.push(`tricks: "${t.name}" uses ${t.sphere}, which is not among their Spheres`);
     else if (rating < (needs[t.size] ?? 9)) errs.push(`tricks: "${t.name}" is ${t.size}, but ${t.sphere} ${rating} reaches ${rating >= 5 ? "Cataclysm" : rating === 4 ? "Environment" : rating === 3 ? "Area" : "Personal"} at most`);
+    if (rating && INTENSITIES.indexOf(t.intensity) + 1 > rating) errs.push(`tricks: "${t.name}" is ${t.intensity}, but ${t.sphere} ${rating} reaches ${INTENSITIES[rating - 1]} at most`);
+    if (!INTENSITIES.includes(t.intensity)) errs.push(`tricks: "${t.name}" needs an intensity (Minor, Moderate, Major, Massive or Ruinous)`);
     if (!t.vsMages?.trim()) errs.push(`tricks: "${t.name}" must say how it reaches a mage through the world`);
   }
   const abl = card.abilities ?? [];

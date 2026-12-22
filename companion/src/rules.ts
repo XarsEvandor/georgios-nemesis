@@ -2,27 +2,58 @@
  * World rules the engine enforces on top of the schemas (design doc, "World rules the engine
  * enforces").
  *
- * The HP ladder (GM, 2026-11-19): a villager has 400 HP (300 to 600 by species), and a huge boss
- * fight lasts about 30 rounds of the party's plain damage today (about 670 a round against one
- * AC 25 target, without summons, novas, Caelia's detonations or dynamic magic). Everything the party
- * adds shortens it, and dynamic-magic hazards, which take a share of max HP, most of all: that is
- * the GM's incentive for dynamic magic. Species move a creature up or down inside its band.
+ * The ladder (GM, 2026-12-22; DND/Content/magic-math/decisions.md and ladder.md): HP = D&D sheet HP x
+ * 2^(Blume/100), so every 100 Blume doubles HP and damage. Villagers (farmers included), guards and
+ * soldiers are Ogeia's people and keep fixed numbers: villagers at most 40 HP. From veteran up a rank is
+ * placed against the party (240 bound Blume at the start, x5.3): a veteran falls in a third of a party
+ * round, a captain in one, a general in 2.5, an archmage in 4, a monarch in 5. Species move a creature
+ * up or down inside its band. Everything above monarch the GM builds by hand ("unranked").
  */
 
-import { RANKS, SIZES } from "./schema";
+import { INTENSITIES, RANKS, SIZES } from "./schema";
 
 export type Rank = (typeof RANKS)[number];
 
 /** HP band per rank. "unranked" (Dracula and other plot characters) has none. */
 export const HP_BANDS: Record<Exclude<Rank, "unranked">, [number, number]> = {
-  villager: [300, 600],
-  soldier: [800, 1_500],
-  veteran: [2_000, 3_500],
-  captain: [4_000, 7_000],
-  general: [8_000, 13_000],
-  archmage: [15_000, 20_000],
-  monarch: [15_000, 20_000],
+  villager: [10, 40],
+  guard: [120, 200],
+  soldier: [220, 460],
+  veteran: [840, 1_400],
+  captain: [2_800, 4_400],
+  general: [7_000, 11_000],
+  archmage: [11_000, 18_000],
+  monarch: [14_000, 22_000],
 };
+
+/** Blume band per rank (every 100 Blume doubles HP, damage and healing). */
+export const BLUME_BANDS: Record<Exclude<Rank, "unranked">, [number, number]> = {
+  villager: [0, 20],
+  guard: [30, 50],
+  soldier: [53, 83],
+  veteran: [194, 214],
+  captain: [338, 358],
+  general: [414, 434],
+  archmage: [435, 455],
+  monarch: [467, 487],
+};
+
+/** A rank's Blume when the record gives none: the middle of its band. */
+export function rankBlume(rank: string | undefined): number | undefined {
+  const b = rank && rank !== "unranked" ? BLUME_BANDS[rank as keyof typeof BLUME_BANDS] : undefined;
+  return b ? Math.round((b[0] + b[1]) / 2) : undefined;
+}
+
+/** A trick's intensity on the success line (Minor 1 .. Ruinous 5); older tricks without one count as Moderate. */
+export function intensityValue(intensity: string | undefined): number {
+  const i = INTENSITIES.indexOf((intensity ?? "Moderate") as (typeof INTENSITIES)[number]);
+  return i < 0 ? 2 : i + 1;
+}
+
+/** The d20 line a trick needs (GM, 2026-12-20): 9 + intensity + 2 x size, so 10 (Minor Personal) to 20 (Ruinous Cataclysm). */
+export function successLine(size: string, intensity: string | undefined): number {
+  return 9 + intensityValue(intensity) + 2 * Math.max(0, SIZES.indexOf(size as (typeof SIZES)[number]));
+}
 
 /** The largest effect a Sphere rating reaches: 1-2 Personal, 3 Area, 4 Environment, 5 Cataclysm. */
 export function sizeCap(rating: number): (typeof SIZES)[number] {
@@ -33,7 +64,7 @@ export interface PersonLike {
   rank?: string;
   /** offBand: the GM's reason this person's HP sits outside their rank's band; the band check then steps aside. */
   static?: { hp?: number; powers?: Array<{ name: string }>; offBand?: string };
-  dynamic?: { spheres?: Record<string, number>; only?: boolean; tricks?: Array<{ name: string; sphere: string; size: string }> };
+  dynamic?: { spheres?: Record<string, number>; only?: boolean; tricks?: Array<{ name: string; sphere: string; size: string; intensity?: string }> };
 }
 
 /** Rule problems for a person record ("path: problem" lines, empty when it obeys the rules). */
@@ -51,6 +82,8 @@ export function personRules(p: PersonLike): string[] {
     }
     const cap = sizeCap(rating);
     if (SIZES.indexOf(t.size as (typeof SIZES)[number]) > SIZES.indexOf(cap)) errs.push(`$.dynamic.tricks[${i}]: ${t.sphere} ${rating} reaches ${cap} effects, not ${t.size}`);
+    // The intensity cap (GM, 2026-12-22): a trick hits no harder than its Sphere rating (Minor 1 .. Ruinous 5).
+    if (t.intensity && intensityValue(t.intensity) > rating) errs.push(`$.dynamic.tricks[${i}]: ${t.sphere} ${rating} reaches ${INTENSITIES[rating - 1]} at most, not ${t.intensity}`);
   }
   return errs;
 }

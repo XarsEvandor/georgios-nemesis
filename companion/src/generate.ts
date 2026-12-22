@@ -8,7 +8,7 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { buildStatBlock, kitFor, kitText, TRICK_DAMAGE } from "./balance";
+import { buildStatBlock, kitFor, kitText, TRICK_SHARE } from "./balance";
 import { CARD_SCHEMA, cardProblems, type Card } from "./card";
 import { placeName, roleAt, type Post } from "./cast";
 import type { ClaudeRunner } from "./claude";
@@ -89,7 +89,8 @@ Rules you never break:
 - Their body makes sense within fantasy. A person is one of the forms their species has, with that form's sex, word and body: a female minotaur is a cow of her kind, never a bull-headed woman. The myths hold: harpies, dryads and hags are female, satyrs male; made things have no sex. What their body rules out or needs shapes their work, their home and how they fight. "sex" is that form's sex; "look", "art" and every attack follow that form's body.
 - Everything in Ogeia sits far above an ordinary world's power: even a villager can put up a fight.
 - Magic has two kinds. Static powers (innate, D&D-style) may charm, curse or burn a target directly. Dynamic magic (Mage-style Spheres: Correspondence, Entropy, Forces, Life, Matter, Mind, Prime, Spirit, Time) bends reality, but magic aimed straight at a mage's body or mind does nothing. The party are all mages, so every trick must say how it reaches a mage THROUGH THE WORLD: the ground, the air, fire, water, light, stone, soldiers, beasts, objects.
-- A Sphere rating caps a trick's size: 1-2 Personal, 3 Area, 4 Environment, 5 Cataclysm. Tricks must fit the person's worldview.
+- A Sphere rating caps a trick's size: 1-2 Personal, 3 Area, 4 Environment, 5 Cataclysm. It also caps its intensity (how hard it hits): 1 Minor, 2 Moderate, 3 Major, 4 Massive, 5 Ruinous. Tricks must fit the person's worldview.
+- Some villagers work dynamic magic without knowing it is magic: on instinct, or on purpose believing it an innate ability, a tradition or a discipline. Name and describe such a person's trick as they understand it ("grandmother's ward", "the Ox-Warden stance"), never as magic.
 - Invent nothing about the wider world (no new realms, wars, gods or history). Use only the faction, town and people you are given; the person's own life is yours to write.
 - Names fit the culture of the faction and the names around them; never modern, never a famous name.
 - The art prompt is for an image model: one concrete paragraph, no names, no text, never a human unless the species is human.
@@ -381,4 +382,4 @@ export async function writeUpPerson(o: { store: NemesisStore; claude: ClaudeRunn
   throw new Error(`Claude's card for ${rec.name} broke the rules ${tries} times: ${last.join("; ")}`);
 }
 
-export { TRICK_DAMAGE };
+export { TRICK_SHARE };

@@ -5,7 +5,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildBoard } from "../src/board";
 import { applySeed, factionId, parseRuler, seedItems, slug, worldRecords, type Seed } from "../src/import";
-import { HP_BANDS, personRules, sizeCap } from "../src/rules";
+import { blumeHtml, casterHit, roundUp2, trickGuide } from "../src/actor";
+import { kitFor, powerAvg } from "../src/balance";
+import { BLUME_BANDS, HP_BANDS, personRules, rankBlume, sizeCap, successLine } from "../src/rules";
 import { PERSON, validate } from "../src/schema";
 import { NemesisError, NemesisStore } from "../src/store";
 import { NemesisServer } from "../src/server";
@@ -43,7 +45,7 @@ const seed: Seed = {
   id: "session-1",
   persons: [
     { id: "king-dimitrios-vi", wants: ["A greater kingdom"] },
-    { id: "grand-magus", name: "Grand Magus", rank: "archmage", faction: "march", superior: "king-dimitrios-vi", static: { hp: 20_000 }, dynamic: { spheres: { Time: 5, Forces: 5, Correspondence: 4 }, only: true }, state: "alive" },
+    { id: "grand-magus", name: "Grand Magus", rank: "archmage", faction: "march", superior: "king-dimitrios-vi", static: { hp: 15_000 }, dynamic: { spheres: { Time: 5, Forces: 5, Correspondence: 4 }, only: true }, state: "alive" },
     { id: "alice", name: "Alice", species: "scaled folk", rank: "villager", faction: "march", home: 119, relationships: [{ kind: "spouse", with: "drogo" }], memory: [{ when: "session 1", text: "Found the party at the docks" }], state: "alive" },
     { id: "dracula", name: "Dracula", rank: "unranked", flags: { plotLocked: true }, gmNotes: ["secret"], state: "alive" },
   ],
@@ -75,15 +77,38 @@ describe("schema", () => {
 });
 
 describe("world rules", () => {
-  it("keeps HP inside the GM's ladder (villager 400, a huge boss about 30 rounds of today's damage)", () => {
-    expect(HP_BANDS.villager).toEqual([300, 600]);
-    expect(HP_BANDS.archmage).toEqual([15_000, 20_000]);
-    expect(personRules({ rank: "villager", static: { hp: 400 } })).toEqual([]);
-    expect(personRules({ rank: "villager", static: { hp: 45 } })[0]).toMatch(/a villager has 300 to 600 HP, not 45/);
+  it("keeps HP inside the GM's ladder (villagers at most 40, a guard between villager and soldier, a monarch about 5 rounds)", () => {
+    expect(HP_BANDS.villager).toEqual([10, 40]);
+    expect(HP_BANDS.guard).toEqual([120, 200]);
+    expect(HP_BANDS.archmage).toEqual([11_000, 18_000]);
+    expect(personRules({ rank: "villager", static: { hp: 25 } })).toEqual([]);
+    expect(personRules({ rank: "villager", static: { hp: 45 } })[0]).toMatch(/a villager has 10 to 40 HP, not 45/);
     expect(personRules({ rank: "captain", static: { hp: 16_500, offBand: "GM: the muscle of the host, tougher than his general" } })).toEqual([]);
-    expect(personRules({ rank: "captain", static: { hp: 16_500, offBand: " " } })[0]).toMatch(/a captain has 4,000 to 7,000 HP/);
+    expect(personRules({ rank: "captain", static: { hp: 16_500, offBand: " " } })[0]).toMatch(/a captain has 2,800 to 4,400 HP/);
     expect(personRules({ rank: "unranked", static: { hp: 9_999_999 } })).toEqual([]);
   });
+  it("scales damage with the ladder: the success line, the intensity cap, trick and power damage, Blume (GM, 2026-12-22)", () => {
+    // Line = 9 + intensity + 2 x size: 10 (Minor Personal) to 20 (Ruinous Cataclysm); an older trick counts as Moderate.
+    expect([successLine("Personal", "Minor"), successLine("Area", "Moderate"), successLine("Cataclysm", "Ruinous"), successLine("Area", undefined)]).toEqual([10, 13, 20, 13]);
+    // A trick hits no harder than its Sphere rating.
+    const t = (intensity: string) => ({ dynamic: { spheres: { Forces: 3 }, tricks: [{ name: "Gust", sphere: "Forces", size: "Area", intensity }] } });
+    expect(personRules(t("Major"))).toEqual([]);
+    expect(personRules(t("Massive"))).toEqual(["$.dynamic.tricks[0]: Forces 3 reaches Major at most, not Massive"]);
+    // Each creature caught takes a share of the caster's hit; a monarch's Major trick stays under a third of Kijinko (676 HP).
+    expect(kitFor("monarch").damagePerRound).toBe(1_100);
+    expect(trickGuide("Area", "Major", 28, 1_100)).toContain("each creature caught takes 220 damage (20% of the caster's hit); DC 28 save");
+    expect(trickGuide("Environment", "Massive", 28, 1_100)).toContain("Cast only through a build-up the table can see.");
+    expect(trickGuide("Personal", "Major", 28, 1_100)).toBe("Personal: changes the caster (armour, speed, a second shape); no area damage.");
+    // A single-target power deals one hit; an area power a fifth of it per creature; half when damage is not its main effect.
+    const captain = kitFor("captain");
+    expect([powerAvg({ effect: "damage", area: "one" }, captain), powerAvg({ effect: "damage", area: "cone" }, captain), powerAvg({ effect: "push", area: "one" }, captain)]).toEqual([490, 98, 245]);
+    expect(casterHit(undefined, "general")).toBe(740);
+    expect([roundUp2(264), roundUp2(1_585), roundUp2(17_681), roundUp2(77)]).toEqual([270, 1_600, 18_000, 77]);
+    // Every rank carries a Blume band; a record without its own Blume shows the band's middle to the GM.
+    expect([BLUME_BANDS.villager, BLUME_BANDS.monarch, rankBlume("guard"), rankBlume("unranked")]).toEqual([[0, 20], [467, 487], 40, undefined]);
+    expect(blumeHtml(477)).toContain("GM: Blume 477");
+  });
+
   it("gives a dynamic-only mage no static powers and caps tricks by Sphere rating", () => {
     expect(personRules({ dynamic: { only: true }, static: { powers: [{ name: "Fireball" }] } })[0]).toMatch(/only dynamic magic/);
     expect(sizeCap(2)).toBe("Personal");
@@ -141,7 +166,7 @@ describe("import", () => {
     const s = await freshStore();
     const bad: Seed = { id: "bad", persons: [{ id: "ok", name: "Fine", state: "alive" }, { id: "spy", name: "Spy", faction: "nowhere", rank: "villager", static: { hp: 10 }, state: "alive" }] };
     await expect(s.putMany(seedItems(s, bad))).rejects.toThrow(NemesisError);
-    await expect(s.putMany(seedItems(s, bad))).rejects.toThrow(/no faction "nowhere".*|a villager has 300 to 600 HP/);
+    await expect(s.putMany(seedItems(s, bad))).rejects.toThrow(/no faction "nowhere".*|a villager has 10 to 40 HP/);
     expect(s.get("persons", "ok")).toBeUndefined();
     const onDisk = JSON.parse(await readFile(join(s.dir, "persons.json"), "utf8"));
     expect(Object.keys(onDisk)).toEqual(["king-dimitrios-vi", "first-magistrate-aurel-vessane"]);
@@ -152,12 +177,12 @@ describe("board", () => {
   it("shows March with its king and archmage, its people, and the plot characters outside", async () => {
     const s = await freshStore();
     await applySeed(s, seed);
-    await s.put("persons", { id: "captain-vorn", name: "Captain Vorn", rank: "captain", faction: "march", superior: "grand-magus", static: { hp: 5_000 }, state: "alive" });
+    await s.put("persons", { id: "captain-vorn", name: "Captain Vorn", rank: "captain", faction: "march", superior: "grand-magus", static: { hp: 3_500 }, state: "alive" });
     const b = buildBoard(s, atlasOf(world(), { source: "map-maker", mapMakerWorld: "testland" }));
     const march = b.factions[0]!;
     expect(march.name).toBe("Kingdom of March");
     expect(march.ruler?.name).toBe("King Dimitrios VI");
-    expect(march.archmages.map((m) => [m.name, m.hp, m.dynamicOnly, m.spheres.map((x) => `${x.sphere} ${x.rating}`)])).toEqual([["Grand Magus", 20_000, true, ["Forces 5", "Time 5", "Correspondence 4"]]]);
+    expect(march.archmages.map((m) => [m.name, m.hp, m.dynamicOnly, m.spheres.map((x) => `${x.sphere} ${x.rating}`)])).toEqual([["Grand Magus", 15_000, true, ["Forces 5", "Time 5", "Correspondence 4"]]]);
     expect(march.archmages[0]!.superior).toEqual({ id: "king-dimitrios-vi", name: "King Dimitrios VI" });
     expect(march.chain.map((n) => n.person.name)).toEqual(["Captain Vorn"]);
     expect(march.people.map((p) => [p.name, p.home?.name, p.memory.length])).toEqual([["Alice", "Narkoc", 1]]);
@@ -195,7 +220,7 @@ describe("Foundry board HTML", () => {
     expect(pane).toMatch(/King Dimitrios VI <span class="gn-rank">Rank\.monarch<\/span>/);
     expect(pane).toMatch(/Grand Magus <span class="gn-rank">Rank\.archmage<\/span>/);
     expect(pane).toContain("Forces 5 · Time 5 · Correspondence 4 · <em>DynamicOnly</em>");
-    expect(pane).toContain("Hp(20,000)");
+    expect(pane).toContain("Hp(15,000)");
     expect(pane).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
     expect(pane).not.toContain("<script>");
     expect(pane.match(/data-uuid="JournalEntry\.abc"/g)).toHaveLength(1);
@@ -275,9 +300,9 @@ describe("companion server", () => {
       const board = (await rpc("nemesis.board", { world: "testland" })).body.result;
       expect(board.world).toEqual({ id: "testland", title: "Testland, 1183 NE", source: "map-maker", mapMaker: { world: "testland" } });
       expect([board.factions[0].ruler.name, board.factions[0].archmages[0].name, board.factions[0].state]).toEqual(["King Dimitrios VI", "Grand Magus", 2]);
-      expect((await rpc("nemesis.put", { world: "testland", kind: "persons", record: { id: "alice", name: "Alice", rank: "villager", static: { hp: 40 }, state: "alive" } })).body.error.message).toMatch(/a villager has 300 to 600 HP, not 40/);
-      expect((await rpc("nemesis.put", { world: "testland", kind: "persons", record: { id: "alice", name: "Alice", rank: "villager", static: { hp: 400 }, faction: "march", state: "alive" } })).body.result).toEqual({ ok: true });
-      expect((await rpc("nemesis.get", { world: "testland", kind: "persons", id: "alice" })).body.result).toMatchObject({ static: { hp: 400 }, source: "gm" });
+      expect((await rpc("nemesis.put", { world: "testland", kind: "persons", record: { id: "alice", name: "Alice", rank: "villager", static: { hp: 400 }, state: "alive" } })).body.error.message).toMatch(/a villager has 10 to 40 HP, not 400/);
+      expect((await rpc("nemesis.put", { world: "testland", kind: "persons", record: { id: "alice", name: "Alice", rank: "villager", static: { hp: 30 }, faction: "march", state: "alive" } })).body.result).toEqual({ ok: true });
+      expect((await rpc("nemesis.get", { world: "testland", kind: "persons", id: "alice" })).body.result).toMatchObject({ static: { hp: 30 }, source: "gm" });
       expect((await rpc("nemesis.board", { world: "../etc" })).body.error.message).toBe("bad world id");
       expect((await rpc("nemesis.board", { world: "elsewhere" })).body.error.message).toMatch(/no Nemesis records for world "elsewhere"/);
       expect((await rpc("nemesis.list", { world: "testland", kind: "secrets" })).body.error.message).toMatch(/kind must be one of/);

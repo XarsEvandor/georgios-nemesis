@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { actorData, average, type StatBlock } from "../src/actor";
 import { parseArtgenLine, type ArtRunner } from "../src/art";
-import { buildStatBlock, diceFor, kitFor, KITS, sizeOf } from "../src/balance";
+import { buildStatBlock, diceFor, EDGE_SHARE, kitFor, KITS, sizeOf } from "../src/balance";
 import { cardProblems, type Card } from "../src/card";
 import type { ClaudeRunner, StructuredRequest } from "../src/claude";
 import { buildPrompt, generatePerson, rng, rollTables } from "../src/generate";
@@ -21,9 +21,9 @@ function card(over: Partial<Card> = {}): Card {
     worldview: "Iron remembers the shape it was given.", toughness: "hardy", abilities: ["str", "con", "wis", "cha", "dex", "int"],
     spheres: [{ sphere: "Matter", rating: 3 }, { sphere: "Forces", rating: 2 }],
     tricks: [
-      { name: "Chain Tide", sphere: "Matter", size: "Area", text: "Harbour chains rise and lash.", vsMages: "The chains wrap the deck under them and drag them down." },
-      { name: "Iron Skin", sphere: "Matter", size: "Personal", text: "His hide takes the grain of iron.", vsMages: "Personal: it changes him, not them." },
-      { name: "Gale Shove", sphere: "Forces", size: "Personal", text: "A burst of wind at his back.", vsMages: "The wind throws the gangplank they stand on." },
+      { name: "Chain Tide", sphere: "Matter", size: "Area", intensity: "Moderate", text: "Harbour chains rise and lash.", vsMages: "The chains wrap the deck under them and drag them down." },
+      { name: "Iron Skin", sphere: "Matter", size: "Personal", intensity: "Moderate", text: "His hide takes the grain of iron.", vsMages: "Personal: it changes him, not them." },
+      { name: "Gale Shove", sphere: "Forces", size: "Personal", intensity: "Moderate", text: "A burst of wind at his back.", vsMages: "The wind throws the gangplank they stand on." },
     ],
     attacks: [{ name: "Gore", kind: "melee", damageType: "piercing", text: "Horns lowered." }, { name: "Chain Flail", kind: "melee", damageType: "bludgeoning", text: "A length of anchor chain." }],
     powers: [{ name: "Bellow", save: "wis", effect: "frighten", damageType: "thunder", area: "cone", text: "A roar that shakes the planks." }],
@@ -93,7 +93,7 @@ describe("balance", () => {
     expect(Math.abs(average(s.attacks[0]!.dice) * kit.attacksPerRound - kit.damagePerRound)).toBeLessThanOrEqual(4);
     expect(s.powers[0]).toMatchObject({ name: "Bellow", dc: kit.dc, save: "wis", recharge: kit.recharge });
     expect(s.legendary).toBeUndefined();
-    expect(s.edges).toEqual([{ name: "Harbour Bell", kind: "lair", text: card().edges![0]!.text, counter: card().edges![0]!.counter, source: { name: "the watch-tower bell", ...kit.edgeSource }, save: "dex", dc: kit.dc, dice: diceFor(kit.powerDamage * 0.6, 10), damageType: "bludgeoning" }]);
+    expect(s.edges).toEqual([{ name: "Harbour Bell", kind: "lair", text: card().edges![0]!.text, counter: card().edges![0]!.counter, source: { name: "the watch-tower bell", ...kit.edgeSource }, save: "dex", dc: kit.dc, dice: diceFor(kit.damagePerRound * EDGE_SHARE, 10), damageType: "bludgeoning" }]);
     expect(s.scores).toEqual({ str: 22, con: 20, wis: 15, cha: 13, dex: 13, int: 11 });
     expect(s.saves).toEqual(["str", "con", "wis"]);
   });
@@ -128,7 +128,7 @@ describe("card rules", () => {
     expect(cardProblems(card(), kit)).toEqual([]);
     const bad = card({
       spheres: [{ sphere: "Matter", rating: 5 }],
-      tricks: [{ name: "Sea Swallow", sphere: "Time", size: "Cataclysm", text: "x", vsMages: "" }],
+      tricks: [{ name: "Sea Swallow", sphere: "Time", size: "Cataclysm", intensity: "Moderate", text: "x", vsMages: "" }],
       powers: [card().powers[0]!, card().powers[0]!, card().powers[0]!],
     });
     expect(cardProblems(bad, kit)).toEqual([
@@ -140,7 +140,7 @@ describe("card rules", () => {
       "powers: a captain has at most 2 innate powers, not 3",
       "notes.spheres: Forces is not among their Spheres",
     ]);
-    const tooBig = card({ tricks: [...card().tricks.slice(1), { name: "Harbour Heave", sphere: "Matter", size: "Environment", text: "x", vsMages: "the quay buckles" }] });
+    const tooBig = card({ tricks: [...card().tricks.slice(1), { name: "Harbour Heave", sphere: "Matter", size: "Environment", intensity: "Moderate", text: "x", vsMages: "the quay buckles" }] });
     expect(cardProblems(tooBig, kit)).toEqual(['tricks: "Harbour Heave" is Environment, but Matter 3 reaches Area at most']);
     expect(cardProblems(card({ abilities: ["str", "str", "con", "int", "wis", "cha"] }), kit)).toEqual(["abilities: list str, dex, con, int, wis and cha once each, strongest first"]);
   });
@@ -153,7 +153,7 @@ describe("generator", () => {
     const seeds = rollTables(tables, rng(1));
     expect(seeds).toEqual({ "First Name": "Vorga", Title: "the Tidewall" });
     const prompt = buildPrompt({ req: { faction: "march", rank: "captain", note: "guards the harbour" }, faction: s.get("factions", "march")!, superior: s.get("persons", "king-dimitrios-vi"), homeName: "Narkoc", seeds, lore, names: ["King Dimitrios VI"] });
-    for (const bit of ["Write a captain of the Kingdom of March.", "a Yotunn realm", "its folk are minotaurs; lizardfolk; trolls", "Home town: Narkoc.", "They answer to King Dimitrios VI", "4,000 to 7,000 HP", "- First Name: Vorga", "## The GM asks\nguards the harbour", "do not reuse): King Dimitrios VI"]) expect(prompt).toContain(bit);
+    for (const bit of ["Write a captain of the Kingdom of March.", "a Yotunn realm", "its folk are minotaurs; lizardfolk; trolls", "Home town: Narkoc.", "They answer to King Dimitrios VI", "2,800 to 4,400 HP and 338 to 358 Blume", "- First Name: Vorga", "## The GM asks\nguards the harbour", "do not reuse): King Dimitrios VI"]) expect(prompt).toContain(bit);
   });
 
   it("saves a person that passes every check, and builds the actor", async () => {
@@ -170,7 +170,7 @@ describe("generator", () => {
     const kit = kitFor("captain");
     expect(actor.system.resources).toEqual({ legact: { max: 0, spent: 0 }, legres: { max: 0, spent: 0 } });
     const names = (actor.items as Array<{ name: string }>).map((i) => i.name);
-    expect(names).toEqual(["Multiattack", "Gore", "Chain Flail", "Bellow", "Chain Tide (Matter Area)", "Iron Skin (Matter Personal)", "Gale Shove (Forces Personal)", "Dynamic Magic", "Lair: Harbour Bell"]); // no legendary items, ever
+    expect(names).toEqual(["Multiattack", "Gore", "Chain Flail", "Bellow", "Chain Tide (Matter Moderate Area)", "Iron Skin (Matter Moderate Personal)", "Gale Shove (Forces Moderate Personal)", "Dynamic Magic", "Lair: Harbour Bell"]); // no legendary items, ever
     const bell = (actor.items as any[]).find((i) => i.name === "Lair: Harbour Bell");
     const bellAct = Object.values(bell.system.activities)[0] as any;
     expect([bellAct.type, bellAct.activation.type, bellAct.save.ability, bellAct.save.dc.formula]).toEqual(["save", "lair", ["dex"], String(kit.dc)]);
@@ -183,14 +183,14 @@ describe("generator", () => {
     const trick = Object.values((actor.items as any[])[4].system.activities)[0] as any;
     expect(trick.roll.formula).toBe("1d20");
     expect((actor.items as any[])[4].system.description.value).toContain("succeeds on 13+");
-    expect((actor.items as any[])[4].system.description.value).toContain(`the greater of 33 (6d10) or 10% of its max HP; DC ${kit.dc} save`);
+    expect((actor.items as any[])[4].system.description.value).toContain(`each creature caught takes 74 damage (15% of the caster's hit); DC ${kit.dc} save`);
     expect((actor.items as any[])[5].system.description.value).toContain("Personal: changes the caster");
     expect(new Set((actor.items as any[]).map((i) => i._id)).size).toBe(actor.items.length); // stable, unique ids
   });
 
   it("sends the problems back and accepts the corrected card", async () => {
     const { s, atlas } = await world();
-    const broken = card({ tricks: [...card().tricks.slice(1), { name: "Harbour Heave", sphere: "Matter", size: "Environment", text: "x", vsMages: "the quay buckles" }] });
+    const broken = card({ tricks: [...card().tricks.slice(1), { name: "Harbour Heave", sphere: "Matter", size: "Environment", intensity: "Moderate", text: "x", vsMages: "the quay buckles" }] });
     const claude = new FakeClaude([broken, card()]);
     const g = await generatePerson({ store: s, claude, atlas, req: { faction: "march", rank: "captain" } });
     expect(g.tries).toBe(2);

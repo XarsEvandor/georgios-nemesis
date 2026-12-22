@@ -11,22 +11,22 @@
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { actorData, average, formula, SUCCESS_LINE, trickGuide, type StatBlock, type StatTrait, type Trick } from "./actor";
+import { actorData, average, formula, successLine, trickGuide, type StatBlock, type StatTrait, type Trick } from "./actor";
 import { buildStatBlock, kitFor, type Rank } from "./balance";
 import { AREAS, DAMAGE_TYPES, POWER_EFFECTS, SAVES, type Card } from "./card";
 import { placeName } from "./cast";
 import type { ClaudeRunner } from "./claude";
-import { FIGHT_KINDS, fightActorKey, fightKindOf, fightStatBlock, KIND_RANK, TRAIT_WHEN, withDc, type FightKind } from "./fight";
+import { FIGHT_KINDS, fightActorKey, fightKindOf, fightStatBlock, KIND_RANK, kindHasPower, TRAIT_WHEN, withDc, type FightKind } from "./fight";
 import { folkActorKey, folkStatBlock, pickFolkOf, type FolkCulture } from "./folk";
 import { slug } from "./import";
-import { SIZES, SPHERES } from "./schema";
+import { INTENSITIES, SIZES, SPHERES } from "./schema";
 import type { NRecord } from "./store";
 import { tokenPath } from "./tokens";
 
 export const STANCES = ["fights", "shields", "calls for help", "flees", "hides", "stands aside"] as const;
 export type Stance = (typeof STANCES)[number];
 /** Standouts are at most captains: a crew's mini boss, not a general. */
-export const STANDOUT_RANKS = ["villager", "soldier", "veteran", "captain"] as const;
+export const STANDOUT_RANKS = ["villager", "guard", "soldier", "veteran", "captain"] as const;
 type StandoutRank = (typeof STANDOUT_RANKS)[number];
 /** Most walk-ins Claude writes in one crew. */
 export const MAX_WALK_INS = 16;
@@ -53,7 +53,7 @@ interface Standout {
   attacks: Card["attacks"];
   power?: Card["powers"][number];
   moves: StatTrait[];
-  trick?: Pick<Trick, "name" | "sphere" | "size" | "text" | "vsMages">;
+  trick?: Pick<Trick, "name" | "sphere" | "size" | "intensity" | "text" | "vsMages">;
   tactic: string;
 }
 
@@ -81,7 +81,7 @@ export interface StatLine {
   attacks: Array<{ name: string; kind: string; type: string; avg: number; dice: string }>;
   power?: { name: string; save: string; dc: number; effect: string; area: string; avg?: number; dice?: string; recharge?: number; text?: string };
   traits: StatTrait[];
-  trick?: { name: string; sphere: string; size: string; text: string; line: number; guide: string };
+  trick?: { name: string; sphere: string; size: string; intensity: string; text: string; line: number; guide: string };
 }
 
 export interface CrewMember {
@@ -177,14 +177,14 @@ export const CREW_SCHEMA = {
             items: { type: "object", additionalProperties: false, required: ["name", "kind", "damageType", "text"], properties: { name: str("Short"), kind: { enum: ["melee", "ranged"] }, damageType: { enum: [...DAMAGE_TYPES] }, text: str("One sentence") } },
           },
           power: {
-            type: "object", additionalProperties: false, required: ["name", "save", "effect", "damageType", "area", "text"], description: "Soldier rank and up only: one innate power with a save",
+            type: "object", additionalProperties: false, required: ["name", "save", "effect", "damageType", "area", "text"], description: "Guard rank and up only: one innate power with a save",
             properties: { name: str("Short"), save: { enum: [...SAVES] }, effect: { enum: [...POWER_EFFECTS] }, damageType: { enum: [...DAMAGE_TYPES, "none"] }, area: { enum: [...AREAS] }, text: str("One or two sentences") },
           },
           moves: { type: "array", items: TRAIT, description: "One to three moves that make them more than their kit" },
           trick: {
-            type: "object", additionalProperties: false, required: ["name", "sphere", "size", "text", "vsMages"],
-            description: "Only for one who works dynamic magic: one trick. Personal for villager and soldier, up to Area for veteran and captain",
-            properties: { name: str("Short"), sphere: { enum: [...SPHERES] }, size: { enum: [...SIZES] }, text: str("What it does, one or two sentences"), vsMages: str("How it reaches a mage through the world") },
+            type: "object", additionalProperties: false, required: ["name", "sphere", "size", "intensity", "text", "vsMages"],
+            description: "Only for one who works dynamic magic: one trick. Personal and at most Moderate for villager, guard and soldier; up to Area and Major for veteran and captain",
+            properties: { name: str("Short"), sphere: { enum: [...SPHERES] }, size: { enum: [...SIZES] }, intensity: { enum: [...INTENSITIES], description: "How hard it hits" }, text: str("What it does, one or two sentences"), vsMages: str("How it reaches a mage through the world") },
           },
           tactic: str("How they fight, one line"),
         },
@@ -202,7 +202,7 @@ export const CREW_SYSTEM = `You set up a fight for a Game Master's D&D campaign.
 Rules you never break:
 - No fixed structure. A crew may be villagers thugging it out, a gang with a lieutenant or two, a mob around a mini boss, a room hiding one real danger, or nobody special at all. Fit the place, the faction and the people; follow the GM's note when there is one.
 - Give every person a stance and one line of what they do, using their kit: name their attacks and traits.
-- Standouts are few (none to three unless the GM asks for more) and are someone in the crew. A standout gets a title, a rank (villager to captain), one to three attacks, an innate power only from the soldier rank up, one to three moves (no damage numbers; a save is "against their DC"), a dynamic-magic trick only if they work magic (Personal for villager and soldier, up to Area for veteran and captain), and a line of tactic. People marked "written" have their own card and are never standouts.
+- Standouts are few (none to three unless the GM asks for more) and are someone in the crew. A standout gets a title, a rank (villager, guard, soldier, veteran or captain), one to three attacks, an innate power only from the guard rank up (most guards have none: give a guard one only when who they are calls for it), one to three moves (no damage numbers; a save is "against their DC"), a dynamic-magic trick only if they work magic (Personal and at most Moderate for villager, guard and soldier; up to Area and Major for veteran and captain), and a line of tactic. Some villagers work magic without knowing it is magic: name and describe such a trick as they understand it (a tradition, a knack, a discipline), never as magic. People marked "written" have their own card and are never standouts.
 - The numbers (AC, HP, to-hit, damage, DCs) come from the GM's tables, never from you.
 - Plain, specific lines the GM reads mid-fight. Invent nothing about the wider world (no new realms, wars, gods or history).
 
@@ -227,7 +227,7 @@ export interface CrewInput {
 function kitLine(folk: FolkCulture, kind: FightKind): string {
   const k = folk.fight?.kinds[kind];
   if (!k) return `${kind}: a plain Strike`;
-  return `"${k.called}" (${kind}): ${k.attacks.map((a) => a.name).join(", ")}${k.power ? `; power ${k.power.name}` : ""}; ${k.trait.when} ${k.trait.name}`;
+  return `"${k.called}" (${kind}): ${k.attacks.map((a) => a.name).join(", ")}${k.power && kindHasPower(kind) ? `; power ${k.power.name}` : ""}; ${k.trait.when} ${k.trait.name}`;
 }
 
 function speciesLine(folk: FolkCulture, species: string): string {
@@ -306,7 +306,7 @@ export function crewProblems(i: CrewInput, a: CrewAnswer): string[] {
     if (!refs.has(s.ref)) out.push(`standout ${s.ref} is not a member`);
     const p = /^p\d+$/.test(s.ref) ? i.people[Number(s.ref.slice(1))] : undefined;
     if (p?.person) out.push(`standout ${s.ref} is a written person; they fight from their own card`);
-    if (!STANDOUT_RANKS.includes(s.rank)) out.push(`standout ${s.ref}: rank must be villager, soldier, veteran or captain`);
+    if (!STANDOUT_RANKS.includes(s.rank)) out.push(`standout ${s.ref}: rank must be villager, guard, soldier, veteran or captain`);
     if (blank(s.title) || blank(s.tactic)) out.push(`standout ${s.ref}: give a title and a tactic`);
     if (!s.attacks?.length || s.attacks.length > 3) out.push(`standout ${s.ref}: one to three attacks`);
     if (!s.moves?.length || s.moves.length > 3) out.push(`standout ${s.ref}: one to three moves`);
@@ -315,6 +315,9 @@ export function crewProblems(i: CrewInput, a: CrewAnswer): string[] {
       const max = kitFor(s.rank).spheres.max;
       const needs: Record<string, number> = { Personal: 1, Area: 3, Environment: 4, Cataclysm: 5 };
       if ((needs[s.trick.size] ?? 9) > max) out.push(`standout ${s.ref}: a ${s.rank}'s trick is ${max >= 3 ? "Area" : "Personal"} at most`);
+      const top = INTENSITIES[Math.min(max, 3) - 1];
+      if (!INTENSITIES.includes(s.trick.intensity as (typeof INTENSITIES)[number])) out.push(`standout ${s.ref}: give the trick an intensity`);
+      else if (INTENSITIES.indexOf(s.trick.intensity as (typeof INTENSITIES)[number]) > INTENSITIES.indexOf(top)) out.push(`standout ${s.ref}: a ${s.rank}'s trick is ${top} at most`);
       if (blank(s.trick.vsMages)) out.push(`standout ${s.ref}: say how the trick reaches a mage through the world`);
     }
   }
@@ -349,7 +352,8 @@ const trickRating = (s: Standout) => Math.min(kitFor(s.rank).spheres.max, s.tric
 
 function withTrick(line: StatLine, s: Standout, dc: number): StatLine {
   if (!s.trick) return line;
-  return { ...line, trick: { name: s.trick.name, sphere: s.trick.sphere, size: s.trick.size, text: s.trick.text, line: SUCCESS_LINE[s.trick.size] ?? 11, guide: trickGuide(s.trick.size, dc) } };
+  const intensity = s.trick.intensity ?? "Moderate";
+  return { ...line, trick: { name: s.trick.name, sphere: s.trick.sphere, size: s.trick.size, intensity, text: s.trick.text, line: successLine(s.trick.size, intensity), guide: trickGuide(s.trick.size, intensity, dc, line.perRound) } };
 }
 
 /** The sheet of a background person of a culture: the fight book's, else the plain one. */
@@ -410,6 +414,35 @@ export function buildCrew(i: CrewInput & { world: string; id: string }, a: CrewA
     made: new Date().toISOString(), name: a.name.trim(), who: a.who.trim(), spark: a.spark.trim(), opening: a.opening.trim(), turns: a.turns.trim(), breaks: a.breaks.trim(),
     lines: a.lines.map((l) => l.trim()).filter(Boolean), members, total, standouts: [...standouts.values()],
   };
+}
+
+/**
+ * A kept crew's numbers again from today's tables (the ladder changed, a person was re-statted):
+ * every stat line, rank, shared actor key and the total; Claude's words stay as they were.
+ */
+export function restatCrew(crew: Crew, folk: FolkCulture, persons: NRecord[]): Crew {
+  const standouts = new Map((crew.standouts ?? []).map((s) => [s.ref, s]));
+  const members = crew.members.map((m) => {
+    const s = standouts.get(m.ref);
+    const rec = m.person ? persons.find((x) => x.id === m.person) : undefined;
+    let stat: StatLine;
+    let rank: Rank;
+    if (s) {
+      rank = s.rank;
+      stat = withTrick(statLine(standoutStatBlock(s, m.species)), s, kitFor(s.rank).dc);
+    } else if (rec?.static?.ac) {
+      rank = (rec.rank as Rank) ?? "villager";
+      stat = statLine(rec.static as StatBlock);
+    } else {
+      rank = KIND_RANK[m.kind];
+      stat = statLine(folkSheet(folk, m.species, m.kind));
+    }
+    const actorKey = s || rec ? undefined : folk.fight ? fightActorKey(crew.culture, m.species, m.kind) : folkActorKey(crew.culture, m.species, rank);
+    const { actorKey: _old, ...rest } = m;
+    return { ...rest, rank, stat, ...(actorKey ? { actorKey } : {}) } as CrewMember;
+  });
+  const total = members.filter((m) => m.stance === "fights" || m.stance === "shields").reduce((n, m) => n + m.stat.perRound, 0);
+  return { ...crew, members, total };
 }
 
 /** Claude writes a crew; checked, with up to `tries` attempts. */

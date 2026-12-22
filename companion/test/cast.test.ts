@@ -9,7 +9,7 @@ import { cardProblems, type Card } from "../src/card";
 import { castScene, knownNames, mainIndexes, placeName, protectedNames, rankOfKind, roleAt, roleKey } from "../src/cast";
 import type { ClaudeRunner, StructuredRequest } from "../src/claude";
 import { CREW_SYSTEM, crewProblems, hereId, loadCrews, standoutActor, writeCrew } from "../src/crew";
-import { FIGHT_KINDS, FIGHT_SYSTEM, fightActorData, fightProblems, fightStatBlock, KIND_RANK, withDc, writeFightBook } from "../src/fight";
+import { FIGHT_KINDS, FIGHT_SYSTEM, fightActorData, fightProblems, fightStatBlock, KIND_RANK, kindHasPower, withDc, writeFightBook } from "../src/fight";
 import { biologyProblems, bodyLine, bodyOf, folkActorData, folkHp, folkProblems, loadFolkBook, mythSex, pickFolk, pickFolkOf, writeBiology, writeCulture, type FolkCulture } from "../src/folk";
 import { bodyProblems, folkBodies, generatePerson } from "../src/generate";
 import { bodyTexts, reshapePerson } from "../src/reshape";
@@ -38,7 +38,7 @@ function villagerCard(over: Partial<Card> = {}): Card {
     name: "Claude Picked This", species: "lizardfolk", look: "A grey-scaled lizardfolk with ink-stained claws.", role: "alchemist", personality: "Careful.",
     wants: ["a quiet shop"], fears: ["the watch"], beliefs: ["Salt keeps"], worldview: "Everything dissolves in the right water.", toughness: "average", abilities: ["int", "dex", "wis", "con", "cha", "str"],
     spheres: [{ sphere: "Matter", rating: 2 }],
-    tricks: [{ name: "Sudden Brine", sphere: "Matter", size: "Personal", text: "Her scales sweat brine.", vsMages: "Personal: it changes her, not them." }],
+    tricks: [{ name: "Sudden Brine", sphere: "Matter", size: "Personal", intensity: "Moderate", text: "Her scales sweat brine.", vsMages: "Personal: it changes her, not them." }],
     attacks: [{ name: "Pestle", kind: "melee", damageType: "bludgeoning", text: "A heavy stone pestle." }],
     powers: [], resistances: [], combatStyle: "Throws flasks.", strength: "Knows every poison.", weakness: "Slow on land.",
     art: "A grey-scaled lizardfolk alchemist behind a cluttered counter, glass vials, green light.",
@@ -100,7 +100,7 @@ function fightOf(c: FolkCulture, o: { villagerPower?: boolean } = {}) {
     kinds: FIGHT_KINDS.map((k) => ({
       kind: k, called: `${k} fighter`, abilities: ["str", "con", "dex", "wis", "cha", "int"],
       attacks: [{ name: `${k} club`, kind: "melee", damageType: "bludgeoning", text: `A ${k}'s club.` }],
-      ...(kitFor(KIND_RANK[k]).powers || o.villagerPower ? { power: { name: `${k} shout`, save: "wis", effect: "frighten", damageType: "none", area: "cone", text: "A shout." } } : {}),
+      ...(kindHasPower(k) || o.villagerPower ? { power: { name: `${k} shout`, save: "wis", effect: "frighten", damageType: "none", area: "cone", text: "A shout." } } : {}),
       trait: { name: `${k} guard`, when: "reaction", text: "When an ally within 5 ft is hit, they take the hit instead; a foe who shoves past makes a Str save against their DC." },
       style: `${k} style`, breaks: `${k} breaks`,
     })),
@@ -163,15 +163,15 @@ describe("folk book", () => {
     expect(c.species.map((s) => s.name)).toEqual(["minotaur", "lizardfolk", "troll", "human"]);
   });
 
-  it("gives background folk a shared, unlinked actor on the rank ladder (villager 400)", () => {
+  it("gives background folk a shared, unlinked actor on the rank ladder (a villager in the middle of 10-40)", () => {
     const a = folkActorData({ world: "testland", culture: "Yotunn", species: YOTUNN.species[0]!, rank: "villager" });
-    expect(a.system.attributes.hp.max).toBe(400);
+    expect(a.system.attributes.hp.max).toBe(30);
     expect(a.system.attributes.ac.flat).toBe(kitFor("villager").ac);
     expect(a.prototypeToken.actorLink).toBe(false);
     expect(a.prototypeToken.texture.src).toBe("systems/dnd5e/tokens/monstrosity/Minotaur.webp");
     expect(a.flags["georgios-nemesis"].folk).toBe("yotunn-minotaur-villager");
     expect(a.items.some((i: any) => i.name === "Dynamic Magic")).toBe(false);
-    expect(folkHp("soldier")).toBe(1150);
+    expect([folkHp("guard"), folkHp("soldier")]).toEqual([160, 340]);
   });
 
   it("lists only token figures dnd5e ships (when Foundry's data folder is on this PC)", () => {
@@ -194,15 +194,15 @@ describe("scene cast", () => {
     expect(roleAt("barkeep", "Tavern by the gate")).toBe("the barkeep of the Tavern by the gate");
     expect(roleAt("patron", "The Drowned Ox")).toBe("a patron at the Drowned Ox (not one of its keepers)");
     expect(roleAt("wizard, asleep", undefined)).toBe("the wizard, asleep");
-    expect([rankOfKind("commoner"), rankOfKind("guard"), rankOfKind("knight"), rankOfKind(undefined)]).toEqual(["villager", "soldier", "veteran", "villager"]);
+    expect([rankOfKind("commoner"), rankOfKind("guard"), rankOfKind("knight"), rankOfKind(undefined)]).toEqual(["villager", "guard", "veteran", "villager"]);
   });
 
   it("casts the same people each time and finds a written keeper by their place", () => {
     const o = { culture: "Yotunn", folk: YOTUNN, town: 119, place: "city1:alchemist", scene: "Alchemist", people: SHOP, persons: [] };
     const a = castScene(o);
     expect(castScene(o)).toEqual(a);
-    expect(a.map((p) => [p.role, p.main, p.post.n, p.rank])).toEqual([["alchemist", true, 0, "soldier"], ["dockworker", false, 0, "villager"], ["dockworker", false, 1, "villager"]]);
-    expect(a[0]!.actorKey).toBe(`yotunn-${a[0]!.folk.species}-soldier`);
+    expect(a.map((p) => [p.role, p.main, p.post.n, p.rank])).toEqual([["alchemist", true, 0, "guard"], ["dockworker", false, 0, "villager"], ["dockworker", false, 1, "villager"]]);
+    expect(a[0]!.actorKey).toBe(`yotunn-${a[0]!.folk.species}-guard`);
     const keeper = { id: "ixa-hol", name: "Ixa Hol", state: "alive", post: { town: 119, place: "city1:alchemist", role: "alchemist", n: 0 } };
     const b = castScene({ ...o, persons: [keeper] });
     expect(b[0]!.person?.id).toBe("ixa-hol");
@@ -332,7 +332,8 @@ describe("write-up of someone on record", () => {
     expect([person.name, person.species, person.role, person.source]).toEqual(["Alice", "lizardfolk", "Fisherman of Narkoc", "seed"]);
     expect(person.wants).toEqual(["To book Blake's cup trick for a birthday party", "A bigger boat"]);
     for (const k of ["facts", "relationships", "commitments", "memory", "feelings", "links", "aliases"]) expect(person[k]).toEqual((ALICE as any)[k]);
-    expect(person.static.hp).toBeGreaterThanOrEqual(300);
+    expect(person.static.hp).toBeGreaterThanOrEqual(10);
+    expect(person.static.hp).toBeLessThanOrEqual(40);
     expect(person.notes.roleplay.lines).toHaveLength(3);
     expect(actor.name).toBe("Alice");
     expect(actor.prototypeToken.disposition).toBe(0);
@@ -351,7 +352,7 @@ describe("write-up of someone on record", () => {
       { kind: "persons", record: { ...ALICE, relationships: [], static: undefined, dynamic: { spheres: { Life: 2 } } } },
       { kind: "persons", record: { id: "dracula", name: "Dracula", rank: "unranked", state: "alive", flags: { plotLocked: true } } },
     ]);
-    const claude = new FakeClaude([villagerCard({ spheres: [{ sphere: "Matter", rating: 2 }], tricks: [{ name: "Tide Skin", sphere: "Life", size: "Personal", text: "Gills open.", vsMages: "Personal." }], notes: { ...villagerCard().notes, spheres: [{ sphere: "Life", uses: ["(Personal) Breathe water", "(Personal) Close a cut"] }] } })]);
+    const claude = new FakeClaude([villagerCard({ spheres: [{ sphere: "Matter", rating: 2 }], tricks: [{ name: "Tide Skin", sphere: "Life", size: "Personal", intensity: "Moderate", text: "Gills open.", vsMages: "Personal." }], notes: { ...villagerCard().notes, spheres: [{ sphere: "Life", uses: ["(Personal) Breathe water", "(Personal) Close a cut"] }] } })]);
     const svc = new NemesisService(data, { claude });
     const { person } = (await svc.call("nemesis.writeup", { world: "testland", id: "alice" })) as any;
     expect(person.dynamic.spheres).toEqual({ Life: 2 });
@@ -423,7 +424,8 @@ describe("companion: cast and keepers", () => {
     expect([p.name, p.species, p.role, p.rank, p.faction, p.home, p.superior]).toEqual(["Ixa Holvane", "lizardfolk", "alchemist", "villager", "march", 119, undefined]);
     expect(p.post).toEqual({ town: 119, place: "city1:alchemist", role: "alchemist", n: 0, scene: "Alchemist" });
     expect(p.origin.seeds).toEqual({});
-    expect(a.actor.system.attributes.hp.max).toBeGreaterThanOrEqual(300);
+    expect(a.actor.system.attributes.hp.max).toBeGreaterThanOrEqual(10);
+    expect(a.actor.system.attributes.hp.max).toBeLessThanOrEqual(40);
     const again = (await svc.call("nemesis.keeper", req)) as any;
     expect([again.existing, again.person.id, claude.calls.length]).toEqual([true, p.id, 1]);
     const cast = (await svc.call("nemesis.cast", { world: "testland", town: 119, place: "city1:alchemist", scene: "Alchemist", people: SHOP })) as any;
@@ -605,13 +607,13 @@ describe("fight book: how each kind of townsperson fights", () => {
     expect(fightProblems(YOTUNN, fightOf(YOTUNN) as any)).toEqual([]);
     const bad = fightOf(YOTUNN) as any;
     bad.kinds = bad.kinds.filter((k: any) => k.kind !== "acolyte");
-    delete bad.kinds.find((k: any) => k.kind === "guard").power;
+    delete bad.kinds.find((k: any) => k.kind === "priest").power;
     bad.kinds.find((k: any) => k.kind === "thug").abilities = ["str", "str", "dex", "wis", "cha", "int"];
     bad.species = bad.species.filter((s: any) => s.name !== "troll");
     expect(fightProblems(YOTUNN, bad)).toEqual([
       "acolyte: give this kind once (got 0)",
-      "guard: give this kind its innate power",
       "thug: list str, dex, con, int, wis and cha once each, strongest first",
+      "priest: give this kind its innate power",
       "troll: give this species once (got 0)",
     ]);
   });
@@ -623,11 +625,12 @@ describe("fight book: how each kind of townsperson fights", () => {
     expect(claude.calls).toHaveLength(2);
     expect(claude.calls[0]!.system).toBe(FIGHT_SYSTEM);
     expect(claude.calls[0]!.prompt).toContain("- acolyte (villager): temple helpers");
-    expect(claude.calls[0]!.prompt).toContain("- guard (soldier, power): the watch");
+    expect(claude.calls[0]!.prompt).toContain("- guard (guard): the watch");
+    expect(claude.calls[0]!.prompt).toContain("- priest (guard, power): the priests");
     expect(claude.calls[0]!.prompt).toContain("- minotaur: minotaur anatomy");
     expect(claude.calls[1]!.prompt).toContain("## Your last answer broke these rules");
     expect(claude.calls[1]!.prompt).toContain("- minotaur: give this species once (got 0)");
-    expect([book.kinds.acolyte!.power, book.kinds.guard!.power?.name, book.species.minotaur!.natural.name]).toEqual([undefined, "guard shout", "minotaur gore"]);
+    expect([book.kinds.acolyte!.power, book.kinds.guard!.power, book.kinds.priest!.power?.name, book.species.minotaur!.natural.name]).toEqual([undefined, undefined, "priest shout", "minotaur gore"]);
   });
 
   it("puts the kind's DC where a trait says 'their DC'", () => {
@@ -639,13 +642,17 @@ describe("fight book: how each kind of townsperson fights", () => {
     const mino = YOTUNN.species[0]!;
     const human = YOTUNN.species[3]!;
     const commoner = fightStatBlock({ book, species: mino, kind: "commoner" });
-    expect([commoner.hp, commoner.ac, commoner.attacksPerRound, commoner.attacks.map((a) => a.name), commoner.attacks[0]!.toHit, commoner.powers]).toEqual([400, 15, 1, ["commoner club", "minotaur gore"], 10, []]);
+    expect([commoner.hp, commoner.ac, commoner.attacksPerRound, commoner.attacks.map((a) => a.name), commoner.attacks[0]!.toHit, commoner.powers]).toEqual([30, 15, 1, ["commoner club", "minotaur gore"], 10, []]);
     expect(commoner.traits!.map((t) => [t.name, t.when])).toEqual([["commoner guard", "reaction"], ["minotaur hide", "passive"]]);
     expect(commoner.traits![0]!.text).toContain("Str save against DC 16");
     expect(fightStatBlock({ book, species: human, kind: "commoner" }).attacks.map((a) => a.name)).toEqual(["commoner club"]);
     const guard = fightStatBlock({ book, species: mino, kind: "guard" });
-    expect([guard.hp, guard.ac, guard.attacksPerRound, guard.powers.map((p) => [p.name, p.dc])]).toEqual([folkHp("soldier"), 18, 2, [["guard shout", 19]]]);
-    expect(guard.traits![0]!.text).toContain("DC 19");
+    expect([guard.hp, guard.ac, guard.attacksPerRound, guard.powers]).toEqual([folkHp("guard"), 16, 2, []]);
+    expect(fightStatBlock({ book, species: mino, kind: "mage" }).powers.map((p) => [p.name, p.dc])).toEqual([["mage shout", 17]]);
+    // An older book that gave the watch a power: the stat block leaves it out.
+    const old = { ...book, kinds: { ...book.kinds, guard: { ...book.kinds.guard!, power: book.kinds.priest!.power } } };
+    expect(fightStatBlock({ book: old, species: mino, kind: "guard" }).powers).toEqual([]);
+    expect(guard.traits![0]!.text).toContain("DC 17");
     const a = fightActorData({ world: "testland", culture: "Yotunn", book, species: mino, kind: "acolyte" }) as any;
     expect([a.name, a.flags["georgios-nemesis"].folk, a.flags["georgios-nemesis"].kind, a.prototypeToken.actorLink]).toEqual(["Minotaur, acolyte fighter", "yotunn-minotaur-acolyte", "acolyte", false]);
     expect(a.flags["georgios-nemesis"].v).toMatch(/^[0-9a-z]+$/);
@@ -695,7 +702,7 @@ describe("crews: who fights at a place, and how", () => {
   ];
   const VINNET = {
     id: "vinnet", name: "Vinnet Thistlebeard", species: "minotaur", rank: "soldier", faction: "march", home: 119, state: "alive",
-    static: { hp: 1110, ac: 18, cr: 9, size: "lg", speed: { walk: 30 }, scores: { str: 18, dex: 16, con: 16, int: 11, wis: 13, cha: 9 }, saves: ["str", "con"], attacksPerRound: 2, attacks: [{ name: "Horn Butt", kind: "melee", damageType: "piercing", toHit: 13, dice: { number: 3, die: 10, bonus: 6 } }], powers: [], resistances: [], legendary: { actions: 0, resistances: 0 }, trickDc: 19 },
+    static: { hp: 300, ac: 18, cr: 9, size: "lg", speed: { walk: 30 }, scores: { str: 18, dex: 16, con: 16, int: 11, wis: 13, cha: 9 }, saves: ["str", "con"], attacksPerRound: 2, attacks: [{ name: "Horn Butt", kind: "melee", damageType: "piercing", toHit: 13, dice: { number: 3, die: 10, bonus: 6 } }], powers: [], resistances: [], legendary: { actions: 0, resistances: 0 }, trickDc: 19 },
   };
   const MARCH = { id: "march", name: "Kingdom of March" };
 
@@ -713,7 +720,7 @@ describe("crews: who fights at a place, and how", () => {
         attacks: [{ name: "Pounding Fists", kind: "melee", damageType: "bludgeoning", text: "Huge fists." }, { name: "Grab", kind: "melee", damageType: "bludgeoning", text: "He pins." }],
         power: { name: "Roar", save: "wis", effect: "frighten", damageType: "none", area: "cone", text: "A roar." },
         moves: [{ name: "Swell", when: "bonus", text: "He grows huge; anyone grappled makes a Str save against their DC." }],
-        trick: { name: "Bone Bloom", sphere: "Life", size: "Area", text: "Bones burst from the floor.", vsMages: "The floor itself rises." },
+        trick: { name: "Bone Bloom", sphere: "Life", size: "Area", intensity: "Moderate", text: "Bones burst from the floor.", vsMages: "The floor itself rises." },
         tactic: "Grabs the strongest and pounds him.",
       }],
       opening: "The faithful crowd in.", turns: "When the priest falls they waver.", breaks: "When the giant falls.", lines: ["For the Lord!", "Out!"],
@@ -761,9 +768,9 @@ describe("crews: who fights at a place, and how", () => {
     const [rovald, grukk, vinnet, hesk] = crew.members;
     // A villager has no innate power: Claude's is dropped.
     expect([rovald!.standout?.title, rovald!.rank, rovald!.stat.ac, rovald!.stat.power]).toEqual(["the hidden mage", "villager", 15, undefined]);
-    expect([grukk!.stat.ac, grukk!.stat.hp, grukk!.stat.toHit, grukk!.stat.attacks.map((a) => a.name), grukk!.actorKey]).toEqual([15, 400, 10, ["commoner club", "minotaur gore"], "yotunn-minotaur-commoner"]);
+    expect([grukk!.stat.ac, grukk!.stat.hp, grukk!.stat.toHit, grukk!.stat.attacks.map((a) => a.name), grukk!.actorKey]).toEqual([15, 30, 10, ["commoner club", "minotaur gore"], "yotunn-minotaur-commoner"]);
     expect(grukk!.stat.perRound).toBe(Math.max(...grukk!.stat.attacks.map((a) => a.avg)));
-    expect([vinnet!.stat.hp, vinnet!.stat.ac, vinnet!.stat.perRound, vinnet!.actorKey]).toEqual([1110, 18, 44, undefined]);
+    expect([vinnet!.stat.hp, vinnet!.stat.ac, vinnet!.stat.perRound, vinnet!.actorKey]).toEqual([300, 18, 44, undefined]);
     expect([hesk!.stance, hesk!.stat.traits.map((t) => t.name)]).toEqual(["shields", ["acolyte guard", "lizardfolk hide"]]);
     expect(crew.total).toBe(rovald!.stat.perRound + grukk!.stat.perRound + vinnet!.stat.perRound + hesk!.stat.perRound);
   });
@@ -776,10 +783,10 @@ describe("crews: who fights at a place, and how", () => {
     expect([r.rank, r.stat.ac, r.stat.attacksPerRound, r.stat.power?.name, r.stat.power?.dc, r.stat.trick?.line]).toEqual(["veteran", 20, 2, "Roar", 22, 13]);
     expect(r.stat.hp).toBeGreaterThanOrEqual(kitFor("veteran").hp[0]);
     expect(r.stat.traits[0]!.text).toContain("against DC 22");
-    expect(r.stat.trick?.guide).toContain("10% of its max HP");
+    expect(r.stat.trick?.guide).toContain("(15% of the caster's hit)");
     const a = standoutActor(crew, "p2") as any;
     expect([a.name, a.prototypeToken.actorLink, a.flags["georgios-nemesis"].crew, a.flags["georgios-nemesis"].ref, a.prototypeToken.texture.src]).toEqual(["Rovald Tamm", true, "here-c-temple", "p2", "systems/dnd5e/tokens/giant/Troll.webp"]);
-    expect(a.items.map((i: any) => i.name)).toEqual(expect.arrayContaining(["Multiattack", "Pounding Fists", "Grab", "Roar", "Swell", "Bone Bloom (Life Area)", "Dynamic Magic"]));
+    expect(a.items.map((i: any) => i.name)).toEqual(expect.arrayContaining(["Multiattack", "Pounding Fists", "Grab", "Roar", "Swell", "Bone Bloom (Life Moderate Area)", "Dynamic Magic"]));
   });
 
   it("writes walk-ins: kind and species from the lists, names and tokens from the folk book, the same each time", async () => {
@@ -793,8 +800,8 @@ describe("crews: who fights at a place, and how", () => {
     const crew = await writeCrew({ claude, input, world: "testland", id: "arrive-x" });
     expect(claude.calls[0]!.prompt).toContain("Write 2 people who come into this place.");
     expect(claude.calls[0]!.prompt).toContain("The GM's note: the watch comes running");
-    expect(claude.calls[0]!.prompt).toContain('- "guard fighter" (guard): guard club; power guard shout; reaction guard guard');
-    expect(crew.members.map((m) => [m.species, m.kind, m.rank, m.role, m.actorKey])).toEqual([["minotaur", "veteran", "veteran", "veteran fighter", "yotunn-minotaur-veteran"], ["troll", "guard", "soldier", "guard fighter", "yotunn-troll-guard"]]);
+    expect(claude.calls[0]!.prompt).toContain('- "guard fighter" (guard): guard club; reaction guard guard');
+    expect(crew.members.map((m) => [m.species, m.kind, m.rank, m.role, m.actorKey])).toEqual([["minotaur", "veteran", "veteran", "veteran fighter", "yotunn-minotaur-veteran"], ["troll", "guard", "guard", "guard fighter", "yotunn-troll-guard"]]);
     expect(crew.members[0]!.name).toBe(pickFolkOf(folk, "minotaur", "arrive-x|n1").name);
     expect(crew.members[1]!.token).toBe("systems/dnd5e/tokens/giant/Troll.webp");
     // Never the name of someone on record (nor their first name), nor of anyone already here.

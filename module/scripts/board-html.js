@@ -79,7 +79,7 @@ function portraitHtml(p, ctx) {
   const pick = (which) => `<button type="button" class="gn-pick ${(p.art.picked ?? "final") === which ? "active" : ""}" data-pick="${which}" data-person="${esc(p.id)}" data-tooltip="${esc(ctx.t(`Pick.${which}`))}"><img src="${esc(p.art[which])}" alt=""></button>`;
   if (src) return `<div class="gn-portrait-wrap"><div class="gn-portrait"><img src="${esc(src)}" alt="${esc(p.name)}"></div>${both ? `<div class="gn-picks">${pick("final")}${pick("layout")}</div>` : ""}</div>`;
   if (ctx.painting?.has(p.id)) return `<div class="gn-portrait gn-noart gn-painting" data-tooltip="${esc(ctx.t("Painting"))}"><i class="fa-solid fa-palette fa-beat-fade"></i></div>`;
-  const icon = { monarch: "fa-crown", archmage: "fa-hat-wizard", general: "fa-chess-knight", captain: "fa-shield-halved", veteran: "fa-shield", soldier: "fa-person-rifle", villager: "fa-user", unranked: "fa-eye" }[p.rank] ?? "fa-user";
+  const icon = { monarch: "fa-crown", archmage: "fa-hat-wizard", general: "fa-chess-knight", captain: "fa-shield-halved", veteran: "fa-shield", soldier: "fa-person-rifle", guard: "fa-user-shield", villager: "fa-user", unranked: "fa-eye" }[p.rank] ?? "fa-user";
   return `<div class="gn-portrait gn-noart"><i class="fa-solid ${icon}"></i></div>`;
 }
 

@@ -29,7 +29,7 @@ function traitLi(x) {
 }
 
 function trickLi(x, t) {
-  return `<li><strong>${esc(x.name)}</strong> (${esc(t("Crew.Trick", { sphere: x.sphere, size: x.size, line: x.line }))}): ${esc(x.text)} <em>${esc(x.guide)}</em></li>`;
+  return `<li><strong>${esc(x.name)}</strong> (${esc(t("Crew.Trick", { sphere: x.sphere, intensity: x.intensity ?? "Moderate", size: x.size, line: x.line }))}): ${esc(x.text)} <em>${esc(x.guide)}</em></li>`;
 }
 
 function kitList(s, t) {

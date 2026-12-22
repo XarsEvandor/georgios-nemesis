@@ -25,10 +25,12 @@ export type Schema = {
 };
 
 export const SPHERES = ["Correspondence", "Entropy", "Forces", "Life", "Matter", "Mind", "Prime", "Spirit", "Time"] as const;
-/** Sizes of a dynamic-magic effect, smallest first (the magic doc's success lines 11+, 13+, 15+, 17+). */
+/** Sizes of a dynamic-magic effect, smallest first (worth 0 to 3 on the success line). */
 export const SIZES = ["Personal", "Area", "Environment", "Cataclysm"] as const;
+/** How hard a dynamic-magic effect hits, weakest first (worth 1 to 5 on the success line). */
+export const INTENSITIES = ["Minor", "Moderate", "Major", "Massive", "Ruinous"] as const;
 /** The rank ladder. "unranked" is for plot characters outside it (Dracula). */
-export const RANKS = ["villager", "soldier", "veteran", "captain", "general", "archmage", "monarch", "unranked"] as const;
+export const RANKS = ["villager", "guard", "soldier", "veteran", "captain", "general", "archmage", "monarch", "unranked"] as const;
 export const PERSON_STATES = ["alive", "scarred", "turned", "missing", "dead", "harvested"] as const;
 export const KINDS = ["persons", "factions", "towns", "armies", "events", "rumors"] as const;
 export type Kind = (typeof KINDS)[number];
@@ -92,6 +94,7 @@ const SCORE: Schema = { type: "integer", minimum: 1, maximum: 40 };
 /** The static kit: a stat block whose numbers come from the balance table. */
 const STATIC: Schema = obj({
   hp: { type: "integer", minimum: 1 },
+  blume: { type: "integer", minimum: 0, maximum: 5000, description: "Their Blume (every 100 doubles HP and damage); empty means the middle of their rank's band" },
   ac: { type: "integer", minimum: 5, maximum: 40 },
   cr: { type: "integer", minimum: 0, maximum: 30 },
   size: { enum: ["tiny", "sm", "med", "lg", "huge", "grg"] },
@@ -142,6 +145,7 @@ export const PERSON: Schema = obj({
     worldview: TEXT,
     tricks: list(obj({
       name: TEXT, sphere: { enum: SPHERES }, size: { enum: SIZES }, text: TEXT,
+      intensity: { enum: INTENSITIES, description: "how hard it hits; at most the Sphere rating (Minor 1 .. Ruinous 5). Older tricks without one count as Moderate" },
       vsMages: { ...TEXT, description: "how it reaches a mage through the world; direct magic does nothing to a mage" },
     }, ["name", "sphere", "size", "text", "vsMages"]), 4),
   }),

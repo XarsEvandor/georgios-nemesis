@@ -7,7 +7,7 @@
  *   --biology   add the biology (sexes and forms, lifespans, limits) to cultures written without it
  *               (with --rebuild: write it again). The names and species stay as they are.
  *   --fight     add the fight book (how each kind of townsperson fights: attacks, a trait, a power from
- *               the soldier rank up, style, when they break; each species' weapon and trait) to cultures
+ *               the guard rank up, style, when they break; each species' weapon and trait) to cultures
  *               without one (with --rebuild: write it again). The companion also writes it by itself the
  *               first time a scene of that culture is cast.
  * Env: NEMESIS_DATA, NEMESIS_MODEL (opus), NEMESIS_CLAUDE.

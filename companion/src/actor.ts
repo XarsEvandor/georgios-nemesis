@@ -4,7 +4,8 @@
  * ability score or proficiency drifts it. Shapes follow dnd5e 6.0.6's own monsters.
  */
 
-import { TRICK_DAMAGE } from "./balance";
+import { kitFor, SIZE_REACH, TRICK_SHARE, type Rank } from "./balance";
+import { rankBlume, successLine } from "./rules";
 import type { NRecord } from "./store";
 
 export type Ability = "str" | "dex" | "con" | "int" | "wis" | "cha";
@@ -38,6 +39,8 @@ export interface StatPower {
 
 export interface StatBlock {
   hp: number;
+  /** Their Blume; empty means the middle of their rank's band. */
+  blume?: number;
   ac: number;
   cr: number;
   size: "tiny" | "sm" | "med" | "lg" | "huge" | "grg";
@@ -102,12 +105,13 @@ export interface Trick {
   name: string;
   sphere: string;
   size: string;
+  /** Minor .. Ruinous; older tricks without one count as Moderate. */
+  intensity?: string;
   text: string;
   vsMages: string;
 }
 
-/** The d20 line a trick needs, by size (magic doc). */
-export const SUCCESS_LINE: Record<string, number> = { Personal: 11, Area: 13, Environment: 15, Cataclysm: 17 };
+export { successLine };
 
 export const average = (d: Dice) => Math.floor((d.number * (d.die + 1)) / 2) + d.bonus;
 export const formula = (d: Dice) => `${d.number}d${d.die}${d.bonus ? ` + ${d.bonus}` : ""}`;
@@ -196,19 +200,41 @@ function powerItem(personId: string, p: StatPower) {
   return feat(`${personId}:power:${p.name}`, p.name, html, { [act._id]: act }, p.recharge ? { uses: { spent: 0, recovery: [{ period: "recharge", formula: String(p.recharge), type: "recoverAll" }], max: "1" } } : {});
 }
 
-/** The damage guide line for a trick of a size, at a DC. */
-export function trickGuide(size: string, dc: number | undefined): string {
-  const g = TRICK_DAMAGE[size];
-  if (!g || !g.dice.number) return g ? `Personal: ${g.note}.` : "";
-  return `Through the world, each creature caught takes the greater of ${average(g.dice)} (${formula(g.dice)}) or ${Math.round(g.share * 100)}% of its max HP${dc ? `; DC ${dc} save (Dex to dodge, Str to hold, Con to endure) for half` : ""}. Right on the line it is at its weakest (half), on 19-20 its strongest (half again). Size: ${g.note}.`;
+/** Rounded up to two significant figures (the GM's rule for every number a multiplier scales). */
+export function roundUp2(x: number): number {
+  if (x <= 0) return 0;
+  const step = 10 ** Math.max(0, Math.floor(Math.log10(x)) - 1);
+  return Math.ceil(x / step) * step;
 }
 
-function trickItem(personId: string, t: Trick, rating: number | undefined, dc: number | undefined) {
+/** The caster's hit (one round of damage on one target): from their attacks, else from their rank's kit. */
+export function casterHit(s: Partial<StatBlock> | undefined, rank: string | undefined): number | undefined {
+  const a = s?.attacks?.[0];
+  if (a && s?.attacksPerRound) return average(a.dice) * s.attacksPerRound;
+  try {
+    return rank && rank !== "unranked" ? kitFor(rank as Rank).damagePerRound : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The damage guide line for a trick: its size, its intensity, the caster's DC and hit (decisions.md, 2026-12-22). */
+export function trickGuide(size: string, intensity: string | undefined, dc: number | undefined, hit?: number): string {
+  const reach = SIZE_REACH[size as keyof typeof SIZE_REACH];
+  if (!reach) return "";
+  if (size === "Personal") return `Personal: ${reach}.`;
+  const share = TRICK_SHARE[(intensity ?? "Moderate") as keyof typeof TRICK_SHARE] ?? TRICK_SHARE.Moderate;
+  const dmg = hit ? `${roundUp2(share * hit).toLocaleString("en")} damage (${Math.round(share * 100)}% of the caster's hit)` : `${Math.round(share * 100)}% of the caster's hit`;
+  return `Through the world, each creature caught takes ${dmg}${dc ? `; DC ${dc} save (Dex to dodge, Str to hold, Con to endure) for half` : ""}. Each success past the first buys a longer hold, more targets, more harm or more reach.${share >= 0.5 ? " Cast only through a build-up the table can see." : ""} Size: ${reach}.`;
+}
+
+function trickItem(personId: string, t: Trick, rating: number | undefined, dc: number | undefined, hit: number | undefined) {
   const id = fid(`${personId}:trick:${t.name}`);
-  const line = SUCCESS_LINE[t.size] ?? 11;
+  const intensity = t.intensity ?? "Moderate";
+  const line = successLine(t.size, intensity);
   const act = { ...activityBase(fid(`${id}:u`), "utility"), roll: { prompt: false, visible: true, name: "Dynamic magic", formula: "1d20" } };
-  const html = `<p>${esc(t.text)}</p><p><strong>${esc(t.sphere)}${rating ? ` ${rating}` : ""}, ${esc(t.size)}: succeeds on ${line}+.</strong> 1 to 4 fails, 5 up to the line is chaos. Each repeat in the same fight raises the line by 2.</p><p><strong>Against a mage:</strong> ${esc(t.vsMages)} Direct magic on a mage's body or mind does nothing.</p><p><em>${esc(trickGuide(t.size, dc))}</em></p>`;
-  return feat(`${personId}:trick:${t.name}`, `${t.name} (${t.sphere} ${t.size})`, html, { [act._id]: act });
+  const html = `<p>${esc(t.text)}</p><p><strong>${esc(t.sphere)}${rating ? ` ${rating}` : ""}, ${esc(intensity)} ${esc(t.size)}: succeeds on ${line}+.</strong> 1 to 4 fails, 5 up to the line is chaos. Each repeat in the same fight raises the line by 2.</p><p><strong>Against a mage:</strong> ${esc(t.vsMages)} Direct magic on a mage's body or mind does nothing.</p><p><em>${esc(trickGuide(t.size, intensity, dc, hit))}</em></p>`;
+  return feat(`${personId}:trick:${t.name}`, `${t.name} (${t.sphere} ${intensity} ${t.size})`, html, { [act._id]: act });
 }
 
 function utility(personId: string, key: string, name: string, html: string, activation: Record<string, unknown>, consume?: { target: string; value: string }) {
@@ -261,11 +287,14 @@ export function dynamicHtml(person: NRecord, spheres: Record<string, number>): s
   const uses = (n.spheres ?? []) as Array<{ sphere: string; uses: string[] }>;
   return [
     `<p>${esc(person.name)} works magic without paradox: ${Object.entries(spheres).map(([k, v]) => `${esc(k)} ${v}`).join(", ")}. Worldview: ${esc(person.dynamic?.worldview ?? "")}</p>`,
-    "<p>Roll a d20: 1 to 4 fails, 5 up to the success line is chaos (the top of the band leans their way), the line or more succeeds. Lines: Personal 11, Area 13, Environment 15, Cataclysm 17. Each repeat of a trick in the same fight raises its line by 2. Spending a turn building adds a die (up to 5 in combat), and the table sees it coming; damage while building calls for a concentration save (DC 10 or half the damage) or the dice are lost. Magic aimed at a mage's body or mind does nothing: it must go through the world.</p>",
+    "<p>Roll a d20 per die: 1 to 4 fails, 5 up to the success line is chaos (the top of the band leans their way), the line or more succeeds. Line = 9 + intensity (Minor 1, Moderate 2, Major 3, Massive 4, Ruinous 5) + 2 x size (Personal 0, Area 1, Environment 2, Cataclysm 3). Each success past the first buys a longer hold, more targets, more harm or more reach. Each repeat of a trick in the same fight raises its line by 2. Spending a turn building adds a die (up to 5 in combat), and the table sees it coming; damage while building calls for a concentration save (DC 10 or half the damage) or the dice are lost. Magic aimed at a mage's body or mind does nothing: it must go through the world.</p>",
     p.summary || p.tools || p.signs || p.limits ? `<h3>Paradigm</h3><ul>${li("Belief", p.summary)}${li("Tools", p.tools)}${li("Signs", p.signs)}${li("Limits", p.limits)}</ul>` : "",
     uses.length ? `<h3>What else they can do</h3>${uses.map((u) => `<p><strong>${esc(u.sphere)} ${spheres[u.sphere] ?? ""}</strong></p><ul>${u.uses.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`).join("")}` : "",
   ].join("");
 }
+
+/** Their Blume, for the GM (an NPC sheet is the GM's): Prime 5 yields and Silfur's window read it. */
+export const blumeHtml = (blume: number | undefined) => (blume === undefined ? "" : `<p><em>GM: Blume ${blume} (every 100 doubles HP and damage).</em></p>`);
 
 /** How they fight and talk, for the actor's biography (the GM reads it mid-fight). */
 export function fightHtml(person: NRecord): string {
@@ -290,13 +319,14 @@ export function actorData(person: NRecord, o: { world: string; img: string; toke
   for (const a of s.attacks) items.push(attackItem(person.id, a));
   for (const p of s.powers) items.push(powerItem(person.id, p));
   for (const t of s.traits ?? []) items.push(traitItem(person.id, t));
-  for (const t of tricks) items.push(trickItem(person.id, t, spheres[t.sphere], s.trickDc));
+  const hit = casterHit(s, person.rank);
+  for (const t of tricks) items.push(trickItem(person.id, t, spheres[t.sphere], s.trickDc, hit));
   if (tricks.length) {
     items.push(utility(person.id, "dynamic", "Dynamic Magic", dynamicHtml(person, spheres), { type: "special", value: null, override: false, condition: "" }));
   }
   for (const e of s.edges ?? []) items.push(edgeItem(person.id, e));
   const ab = (k: string) => ({ value: s.scores[k as Ability], proficient: s.saves.includes(k as Ability) ? 1 : 0, max: null, bonuses: { check: "", save: "" } });
-  const bio = `${person.look ? `<p>${esc(person.look)}</p>` : ""}${person.facts?.length ? `<ul>${person.facts.map((f: string) => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}${fightHtml(person)}`;
+  const bio = `${person.look ? `<p>${esc(person.look)}</p>` : ""}${person.facts?.length ? `<ul>${person.facts.map((f: string) => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}${fightHtml(person)}${blumeHtml(s.blume ?? rankBlume(person.rank))}`;
   return {
     name: person.name,
     type: "npc",

@@ -49,7 +49,8 @@ const SPECIES_TOKENS: Array<[RegExp, string]> = [
 /** By rank, for humans and anyone the list does not know. */
 const RANK_TOKENS: Record<string, string> = {
   villager: `${T}/humanoid/Commoner.webp`,
-  soldier: `${T}/humanoid/Guard.webp`,
+  guard: `${T}/humanoid/Guard.webp`,
+  soldier: `${T}/humanoid/Gladiator.webp`,
   veteran: `${T}/humanoid/Veteran.webp`,
   captain: `${T}/humanoid/Knight.webp`,
   general: `${T}/humanoid/HobgoblinWarlord.webp`,

@@ -2,7 +2,7 @@
  * The fight book: how each kind of townsperson fights, per culture. Claude writes it once per
  * culture (one call) beside the folk book, and every background token's sheet comes from it with
  * no Claude call in play: a worshipper, an acolyte, a guard or a thug of that culture has its own
- * attacks, a trait it can use, an innate power from the soldier rank up, how it fights and when it
+ * attacks, a trait it can use, an innate power from the guard rank up, how it fights and when it
  * breaks; each species adds its body's weapon and one trait. The numbers come from the rank table
  * (balance.ts), never from Claude. The GM may edit the book in folk.json.
  */
@@ -22,9 +22,17 @@ export type FightKind = (typeof FIGHT_KINDS)[number];
 
 export const KIND_RANK: Record<FightKind, Rank> = {
   commoner: "villager", noble: "villager", minstrel: "villager", apprentice: "villager", acolyte: "villager",
-  guard: "soldier", thug: "soldier", priest: "soldier", mage: "soldier",
+  guard: "guard", thug: "guard", priest: "guard", mage: "guard",
   veteran: "veteran", knight: "veteran",
 };
+
+/**
+ * Who carries an innate power (GM, 2026-12-22: some guards have one, not all). Priests and mages of the
+ * guard rank do; the watch and the toughs fight with what they carry. A power an older book gave to a
+ * kind not listed here is left out of the stat block.
+ */
+export const POWER_KINDS: ReadonlySet<FightKind> = new Set(["priest", "mage", "veteran", "knight"]);
+export const kindHasPower = (k: FightKind) => POWER_KINDS.has(k) && kitFor(KIND_RANK[k]).powers > 0;
 
 /** Where Map Maker puts each kind, so Claude knows whom it is writing for. */
 const KIND_USE: Record<FightKind, string> = {
@@ -49,7 +57,7 @@ export interface KindKit {
   /** Six abilities, strongest first. */
   abilities: Card["abilities"];
   attacks: Card["attacks"];
-  /** An innate power (only kinds of the soldier rank and up have one). */
+  /** An innate power (only the kinds in POWER_KINDS have one). */
   power?: Card["powers"][number];
   trait: StatTrait;
   /** How they fight, one line for the GM. */
@@ -146,7 +154,7 @@ function fightPrompt(culture: string, folk: FolkCulture, lore: WorldLore | undef
   return [
     culture === INVADER ? "The culture: the invader's townsfolk (its machines, its fused soldiers and made creatures, and the conquered folk who serve them)." : `The culture: ${culture} (${c?.way ?? "a way of life"}).`,
     "\n## Kinds of townsperson (rank; where they are found)",
-    ...FIGHT_KINDS.map((k) => `- ${k} (${KIND_RANK[k]}${kitFor(KIND_RANK[k]).powers ? ", power" : ""}): ${KIND_USE[k]}`),
+    ...FIGHT_KINDS.map((k) => `- ${k} (${KIND_RANK[k]}${kindHasPower(k) ? ", power" : ""}): ${KIND_USE[k]}`),
     "\n## Species",
     ...folk.species.map((s) => `- ${s.name}: ${s.anatomy}${s.biology?.limits ? ` Their body: ${s.biology.limits}` : ""}`),
   ].join("\n");
@@ -175,7 +183,7 @@ export function fightProblems(folk: FolkCulture, a: FightAnswer): string[] {
     if (abl.length !== 6 || SAVES.some((s) => !abl.includes(s))) out.push(`${k}: list str, dex, con, int, wis and cha once each, strongest first`);
     if (!x.attacks?.length || x.attacks.length > 2) out.push(`${k}: one or two attacks (got ${x.attacks?.length ?? 0})`);
     for (const at of x.attacks ?? []) if (blank(at.name) || blank(at.text)) out.push(`${k}: every attack needs a name and a text`);
-    const wantsPower = kitFor(KIND_RANK[k]).powers > 0;
+    const wantsPower = kindHasPower(k);
     if (wantsPower && (!x.power || blank(x.power.name) || blank(x.power.text))) out.push(`${k}: give this kind its innate power`);
     if (!x.trait || blank(x.trait.name) || blank(x.trait.text) || !TRAIT_WHEN.includes(x.trait.when)) out.push(`${k}: give it one trait with a name, when (passive, reaction or bonus) and a text`);
     if (blank(x.style)) out.push(`${k}: style is empty`);
@@ -207,7 +215,7 @@ export async function writeFightBook(o: { claude: ClaudeRunner; culture: string;
     if (!last.length) {
       const kinds: FightBook["kinds"] = {};
       for (const k of a.kinds) {
-        const wantsPower = kitFor(KIND_RANK[k.kind]).powers > 0;
+        const wantsPower = kindHasPower(k.kind);
         kinds[k.kind] = {
           called: k.called.trim().toLowerCase(), abilities: k.abilities, attacks: k.attacks.map((x) => ({ ...x, name: x.name.trim(), text: x.text.trim() })),
           ...(wantsPower && k.power ? { power: { ...k.power, name: k.power.name.trim(), text: k.power.text.trim() } } : {}),
@@ -247,7 +255,7 @@ export function fightStatBlock(o: { book: FightBook; species: FolkSpecies; kind:
   const card = {
     species: o.species.name, toughness: "average", resistances: [], abilities: kk?.abilities,
     attacks: [...(kk?.attacks ?? [{ name: "Strike", kind: "melee", damageType: "bludgeoning", text: "A fist, a tool, a horn or a claw." }]), ...natural].slice(0, 3),
-    powers: kk?.power ? [kk.power] : [],
+    powers: kk?.power && kindHasPower(o.kind) ? [kk.power] : [],
   } as unknown as Card;
   const stat = buildStatBlock(card, kit, () => 0.5);
   stat.hp = folkHp(rank);

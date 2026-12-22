@@ -2,33 +2,36 @@
  * The balance table: what each rank brings to a fight. Claude never picks these numbers; the
  * generator reads them here, so tuning the game is editing this one table.
  *
- * GM's brief (2026-11-19): fights hard, not hopeless. Enemies have dynamic magic WITHOUT paradox.
- * The HP ladder (rules.ts) makes a huge boss last about 30 rounds of the party's plain damage, and
- * dynamic magic, which takes a share of max HP, is the way to shorten it. Offence and defence below are set against the party's sheets
- * (see BALANCE_NOTES and the design doc's balance section).
+ * The ladder (GM, 2026-12-22; DND/Content/magic-math/decisions.md, ladder.md): HP and damage both
+ * scale with Blume (x2 per 100). A rank's damage per round is the share of a tank one round of it takes
+ * at the start (party at 240 Blume, Blake 2,438 HP): veteran 10%, captain 20%, general 30%, archmage
+ * 35%, monarch 45%; villagers, guards and soldiers are fixed. To-hit, AC, DCs and saves never scale.
  */
 
 import type { Card } from "./card";
 import type { Ability, Dice, StatAttack, StatBlock, StatEdge, StatPower } from "./actor";
 import { EDGE_RULES } from "./actor";
-import { HP_BANDS } from "./rules";
+import { BLUME_BANDS, HP_BANDS } from "./rules";
+import type { INTENSITIES, SIZES } from "./schema";
 
-export type Rank = "villager" | "soldier" | "veteran" | "captain" | "general" | "archmage" | "monarch";
+export type Rank = "villager" | "guard" | "soldier" | "veteran" | "captain" | "general" | "archmage" | "monarch";
 
 export interface RankKit {
   rank: Rank;
   cr: number;
   hp: [number, number];
+  /** The rank's Blume band (rules.ts BLUME_BANDS). */
+  blume: [number, number];
   ac: number;
   toHit: number;
   attacksPerRound: number;
-  /** Static damage per round when every attack hits (averages). */
+  /** One round of their damage on one target when every attack hits (averages): the rank's hit. */
   damagePerRound: number;
   /** DC of innate powers, and of the saves a trick's hazard allows. */
   dc: number;
   /** Most innate (static) powers. */
   powers: number;
-  /** Average damage of a damaging innate power, before the save. */
+  /** Average damage of a damaging innate power on one target, before the save; an area power deals AREA_SHARE of the hit. */
   powerDamage: number;
   /** Innate powers recharge on this or higher (d6). */
   recharge: number;
@@ -49,59 +52,63 @@ export interface RankKit {
 }
 
 /**
- * Set 2026-11-19 from the party's sheets and Wallachia 1's chiefs (scratchpad balance/party.md,
- * w1-anchors.md):
- * - The party's ACs run 16 (Kijinko) to 28 (Blake); HP 128 to 231. Blake's aura adds +14 to every
- *   save within 60 ft, so the party's saves run about +13 to +30.
- * - Wallachia 1's chiefs (the general's rung before the x10 HP) hit at +22 for about 150 a round,
- *   DC 29 to 30, AC 24 to 28. The general keeps that offence; the ranks below step down.
- * - Hard, not hopeless: a general drops the softest PC (128 HP) in about a round of full hits, never
- *   two of them. No legendary actions or resistances (GM, 2026-12-05: "cheap"): bosses get edges
- *   the party can counter instead (lair features with HP, traps, decoys, reactions on recharge, phases).
- *   Banishment and the like are answered in the fiction: a bodyguard, a ward on a breakable object.
- * - Party sustained damage is about 670 a round against AC 25 (1,200 to 1,500 with summons): a
- *   huge boss (15,000 to 20,000 HP) lasts 22 to 30 rounds of that, less with summons, novas,
- *   Caelia's 10% detonations and above all dynamic-magic hazards (TRICK_DAMAGE).
+ * Set 2026-12-22 (GM). Hits (damagePerRound): villager 5, guard 40, soldier 88, veteran 250, captain 490,
+ * general 740, archmage 860, monarch 1,100. A single-target innate power deals one hit; an area power
+ * at most AREA_SHARE of it per creature (a third of Kijinko, the softest PC). Lair features carry HP x5.3
+ * so a few hits from one PC still break them. To-hit, AC, DCs, saves and scores are the 2026-11-19
+ * values (the villager's kept by the GM: two tanks soak single villagers, it should matter in swarms);
+ * the guard sits between villager and soldier and keeps one innate power (the watch, thugs, priests
+ * and mages of the fight books had one as soldiers).
+ * No legendary actions or resistances (GM, 2026-12-05: "cheap"): bosses get edges the party can counter.
  */
-export const KITS: Record<Rank, Omit<RankKit, "rank" | "hp">> = {
-  villager: { cr: 5, ac: 15, toHit: 10, attacksPerRound: 1, damagePerRound: 20, dc: 16, powers: 0, powerDamage: 0, recharge: 6, edges: [0, 0], edgeSource: { hp: 0, ac: 0 }, saves: { count: 1, bonus: 6 }, scores: [16, 14, 12, 10, 10, 8], spheres: { count: [1, 1], max: 2 }, tricks: [1, 1], mayBeDynamicOnly: false },
-  soldier: { cr: 9, ac: 18, toHit: 13, attacksPerRound: 2, damagePerRound: 45, dc: 19, powers: 1, powerDamage: 35, recharge: 6, edges: [0, 0], edgeSource: { hp: 0, ac: 0 }, saves: { count: 2, bonus: 8 }, scores: [18, 16, 13, 11, 11, 9], spheres: { count: [1, 2], max: 2 }, tricks: [2, 2], mayBeDynamicOnly: false },
-  veteran: { cr: 13, ac: 20, toHit: 16, attacksPerRound: 2, damagePerRound: 75, dc: 22, powers: 1, powerDamage: 55, recharge: 5, edges: [0, 1], edgeSource: { hp: 80, ac: 15 }, saves: { count: 2, bonus: 10 }, scores: [20, 18, 14, 12, 12, 10], spheres: { count: [2, 2], max: 3 }, tricks: [3, 3], mayBeDynamicOnly: false },
-  captain: { cr: 17, ac: 22, toHit: 19, attacksPerRound: 3, damagePerRound: 110, dc: 25, powers: 2, powerDamage: 80, recharge: 5, edges: [1, 1], edgeSource: { hp: 120, ac: 17 }, saves: { count: 3, bonus: 12 }, scores: [22, 20, 15, 13, 13, 11], spheres: { count: [2, 3], max: 3 }, tricks: [3, 4], mayBeDynamicOnly: false },
-  general: { cr: 22, ac: 24, toHit: 22, attacksPerRound: 3, damagePerRound: 150, dc: 28, powers: 2, powerDamage: 110, recharge: 5, edges: [2, 2], edgeSource: { hp: 200, ac: 19 }, saves: { count: 4, bonus: 14 }, scores: [26, 22, 16, 14, 14, 12], spheres: { count: [3, 3], max: 4 }, tricks: [3, 4], mayBeDynamicOnly: false },
-  archmage: { cr: 26, ac: 22, toHit: 20, attacksPerRound: 2, damagePerRound: 100, dc: 30, powers: 2, powerDamage: 120, recharge: 5, edges: [2, 3], edgeSource: { hp: 300, ac: 18 }, saves: { count: 4, bonus: 16 }, scores: [28, 22, 16, 14, 14, 12], spheres: { count: [3, 4], max: 5 }, tricks: [4, 4], mayBeDynamicOnly: true },
-  monarch: { cr: 26, ac: 25, toHit: 22, attacksPerRound: 3, damagePerRound: 160, dc: 28, powers: 2, powerDamage: 110, recharge: 5, edges: [2, 3], edgeSource: { hp: 300, ac: 20 }, saves: { count: 4, bonus: 15 }, scores: [26, 24, 18, 16, 16, 14], spheres: { count: [2, 3], max: 4 }, tricks: [3, 4], mayBeDynamicOnly: false },
+export const KITS: Record<Rank, Omit<RankKit, "rank" | "hp" | "blume">> = {
+  villager: { cr: 5, ac: 15, toHit: 10, attacksPerRound: 1, damagePerRound: 5, dc: 16, powers: 0, powerDamage: 0, recharge: 6, edges: [0, 0], edgeSource: { hp: 0, ac: 0 }, saves: { count: 1, bonus: 6 }, scores: [16, 14, 12, 10, 10, 8], spheres: { count: [1, 1], max: 2 }, tricks: [1, 1], mayBeDynamicOnly: false },
+  guard: { cr: 4, ac: 16, toHit: 11, attacksPerRound: 2, damagePerRound: 40, dc: 17, powers: 1, powerDamage: 40, recharge: 6, edges: [0, 0], edgeSource: { hp: 0, ac: 0 }, saves: { count: 1, bonus: 7 }, scores: [17, 15, 12, 10, 10, 8], spheres: { count: [1, 1], max: 2 }, tricks: [1, 1], mayBeDynamicOnly: false },
+  soldier: { cr: 9, ac: 18, toHit: 13, attacksPerRound: 2, damagePerRound: 88, dc: 19, powers: 1, powerDamage: 88, recharge: 6, edges: [0, 0], edgeSource: { hp: 0, ac: 0 }, saves: { count: 2, bonus: 8 }, scores: [18, 16, 13, 11, 11, 9], spheres: { count: [1, 2], max: 2 }, tricks: [2, 2], mayBeDynamicOnly: false },
+  veteran: { cr: 13, ac: 20, toHit: 16, attacksPerRound: 2, damagePerRound: 250, dc: 22, powers: 1, powerDamage: 250, recharge: 5, edges: [0, 1], edgeSource: { hp: 430, ac: 15 }, saves: { count: 2, bonus: 10 }, scores: [20, 18, 14, 12, 12, 10], spheres: { count: [2, 2], max: 3 }, tricks: [3, 3], mayBeDynamicOnly: false },
+  captain: { cr: 17, ac: 22, toHit: 19, attacksPerRound: 3, damagePerRound: 490, dc: 25, powers: 2, powerDamage: 490, recharge: 5, edges: [1, 1], edgeSource: { hp: 640, ac: 17 }, saves: { count: 3, bonus: 12 }, scores: [22, 20, 15, 13, 13, 11], spheres: { count: [2, 3], max: 3 }, tricks: [3, 4], mayBeDynamicOnly: false },
+  general: { cr: 22, ac: 24, toHit: 22, attacksPerRound: 3, damagePerRound: 740, dc: 28, powers: 2, powerDamage: 740, recharge: 5, edges: [2, 2], edgeSource: { hp: 1100, ac: 19 }, saves: { count: 4, bonus: 14 }, scores: [26, 22, 16, 14, 14, 12], spheres: { count: [3, 3], max: 4 }, tricks: [3, 4], mayBeDynamicOnly: false },
+  archmage: { cr: 26, ac: 22, toHit: 20, attacksPerRound: 2, damagePerRound: 860, dc: 30, powers: 2, powerDamage: 860, recharge: 5, edges: [2, 3], edgeSource: { hp: 1600, ac: 18 }, saves: { count: 4, bonus: 16 }, scores: [28, 22, 16, 14, 14, 12], spheres: { count: [3, 4], max: 5 }, tricks: [4, 4], mayBeDynamicOnly: true },
+  monarch: { cr: 26, ac: 25, toHit: 22, attacksPerRound: 3, damagePerRound: 1100, dc: 28, powers: 2, powerDamage: 1100, recharge: 5, edges: [2, 3], edgeSource: { hp: 1600, ac: 20 }, saves: { count: 4, bonus: 15 }, scores: [26, 24, 18, 16, 16, 14], spheres: { count: [2, 3], max: 4 }, tricks: [3, 4], mayBeDynamicOnly: false },
 };
 
 /**
- * Damage guide for a trick that hurts through the world, by size: to each creature caught, the
- * greater of the dice or a share of its max HP, with the save its hazard allows (Dex to dodge, Str
- * to hold, Con to endure) at the caster's DC for half. The world hits everyone alike: a falling
- * tower crushes a man and wounds a giant, so dynamic magic (the party's too) is the answer to a
- * general's HP. Right on the line the effect is at its weakest (half); on 19-20 at its strongest
- * (half again). Chaos is the GM's call. Personal tricks change the caster.
- * The GM agreed on 2026-11-19: dynamic magic should hurt far more than regular attacks.
+ * Damage of a trick that hurts through the world (GM, 2026-12-22): to each creature caught, a share of
+ * the caster's own hit (damagePerRound) by intensity, with the save its hazard allows (Dex to dodge,
+ * Str to hold, Con to endure) at the caster's DC for half. Size decides who is caught, not how hard.
+ * Massive and Ruinous break the area cap from captain up, so an NPC casts them only through a build-up
+ * the table can see. Personal tricks change the caster. Replaces the old share-of-max-HP TRICK_DAMAGE.
  */
-export const TRICK_DAMAGE: Record<string, { dice: Dice; share: number; note: string }> = {
-  Personal: { dice: { number: 0, die: 10, bonus: 0 }, share: 0, note: "changes the caster (armour, speed, a second shape); no area damage" },
-  Area: { dice: { number: 6, die: 10, bonus: 0 }, share: 0.1, note: "one group, about 20 ft" },
-  Environment: { dice: { number: 10, die: 10, bonus: 0 }, share: 0.2, note: "the whole battlefield or building" },
-  Cataclysm: { dice: { number: 16, die: 10, bonus: 0 }, share: 0.35, note: "a district or a landscape" },
+export const TRICK_SHARE: Record<(typeof INTENSITIES)[number], number> = { Minor: 0.07, Moderate: 0.15, Major: 0.2, Massive: 0.5, Ruinous: 0.8 };
+
+/** Who a trick of each size catches. */
+export const SIZE_REACH: Record<(typeof SIZES)[number], string> = {
+  Personal: "changes the caster (armour, speed, a second shape); no area damage",
+  Area: "one group, about 20 ft",
+  Environment: "the whole battlefield or building",
+  Cataclysm: "a district or a landscape",
 };
+
+/** Area damage cap per creature, as a share of the caster's hit: a third of the softest PC (Kijinko). */
+export const AREA_SHARE = 0.2;
+/** Damage of an edge that hurts (a trap, a lair feature), as a share of the rank's hit. */
+export const EDGE_SHARE = 0.15;
 
 export function kitFor(rank: Rank): RankKit {
   const k = KITS[rank];
   if (!k) throw new Error(`no rank "${rank}"`);
-  return { rank, hp: HP_BANDS[rank], ...k };
+  return { rank, hp: HP_BANDS[rank], blume: BLUME_BANDS[rank], ...k };
 }
 
 /** The kit in words, for Claude's prompt (limits only; numbers are added after). */
 export function kitText(k: RankKit): string {
   return [
-    `A ${k.rank} has ${k.hp[0].toLocaleString("en")} to ${k.hp[1].toLocaleString("en")} HP.`,
-    `Dynamic magic: ${k.spheres.count[0] === k.spheres.count[1] ? k.spheres.count[0] : `${k.spheres.count[0]} to ${k.spheres.count[1]}`} Sphere(s), each rated 1 to ${k.spheres.max}; ${k.tricks[0] === k.tricks[1] ? k.tricks[0] : `${k.tricks[0]} to ${k.tricks[1]}`} signature trick(s).`,
+    `A ${k.rank} has ${k.hp[0].toLocaleString("en")} to ${k.hp[1].toLocaleString("en")} HP and ${k.blume[0]} to ${k.blume[1]} Blume.`,
+    `Dynamic magic: ${k.spheres.count[0] === k.spheres.count[1] ? k.spheres.count[0] : `${k.spheres.count[0]} to ${k.spheres.count[1]}`} Sphere(s), each rated 1 to ${k.spheres.max}; ${k.tricks[0] === k.tricks[1] ? k.tricks[0] : `${k.tricks[0]} to ${k.tricks[1]}`} signature trick(s), each with a size and an intensity (Minor, Moderate, Major, Massive, Ruinous) no higher than its Sphere rating (Minor 1 .. Ruinous 5).`,
     k.mayBeDynamicOnly ? "They may fight with dynamic magic alone (then give no attacks and no innate powers)." : `One to three attacks (weapons or natural); they make ${k.attacksPerRound} a round.`,
-    k.powers ? `Up to ${k.powers} innate power(s) that call for a saving throw.` : "No innate powers.",
+    k.rank === "guard"
+      ? "Some guards have one innate power that calls for a saving throw (a priest's rite, an alchemist's flask); most have none: give one only when who they are calls for it."
+      : k.powers ? `Up to ${k.powers} innate power(s) that call for a saving throw.` : "No innate powers.",
     "No legendary actions and no legendary resistances, ever.",
     k.edges[1] ? `${k.edges[0] === k.edges[1] ? k.edges[0] : `${k.edges[0]} to ${k.edges[1]}`} edge(s) in their place: each a ${Object.keys(EDGE_RULES).join(", ")} that the party can see and counter. ${Object.entries(EDGE_RULES).map(([kind, rule]) => `${kind}: ${rule}`).join(" ")}` : "No edges.",
   ].filter(Boolean).join(" ");
@@ -151,6 +158,12 @@ export function abilityOrder(card: Pick<Card, "attacks"> & { abilities?: Ability
   return ["str", "con", "dex", "wis", "cha", "int"];
 }
 
+/** A power's average damage: one hit on one target, AREA_SHARE of it per creature in an area; half when damage is not its main effect. */
+export function powerAvg(p: { effect: string; area: string }, kit: Pick<RankKit, "powerDamage">): number {
+  const full = p.area === "one" ? kit.powerDamage : kit.powerDamage * AREA_SHARE;
+  return p.effect === "damage" ? full : full / 2;
+}
+
 /** The stat block for a card at a rank. `rand` decides where in the HP band they fall. */
 export function buildStatBlock(card: Card, kit: RankKit, rand: () => number): StatBlock {
   const [lo, hi] = kit.hp;
@@ -170,7 +183,7 @@ export function buildStatBlock(card: Card, kit: RankKit, rand: () => number): St
   }));
   const powers: StatPower[] = card.powers.slice(0, kit.powers).map((p) => ({
     name: p.name, save: p.save, dc: kit.dc, effect: p.effect, damageType: p.damageType, area: p.area, recharge: kit.recharge, text: p.text,
-    ...(p.damageType !== "none" ? { dice: diceFor(p.effect === "damage" ? kit.powerDamage : kit.powerDamage / 2, 10) } : {}),
+    ...(p.damageType !== "none" ? { dice: diceFor(powerAvg(p, kit), 10) } : {}),
   }));
   return {
     hp: Math.min(hi, Math.max(lo, hp)), ac: kit.ac, cr: kit.cr, size: sizeOf(card.species), speed: speedOf(card.species),
@@ -188,7 +201,7 @@ export function edgeStat(e: NonNullable<Card["edges"]>[number], kit: RankKit): S
     ...(e.source?.trim() ? { source: { name: e.source.trim(), ...(kit.edgeSource.hp ? kit.edgeSource : {}) } } : {}),
     // The DC is there for every edge: the save it calls for, or the check that spots a trap or sees through a decoy.
     ...(save ? { save } : {}), dc: kit.dc,
-    ...(hurts ? { dice: diceFor(kit.powerDamage * 0.6, 10), damageType: e.damageType } : {}),
+    ...(hurts ? { dice: diceFor(kit.damagePerRound * EDGE_SHARE, 10), damageType: e.damageType } : {}),
     ...(e.kind === "reaction" ? { recharge: kit.recharge } : {}),
   };
 }

@@ -25,11 +25,11 @@ const CREW = {
     {
       ref: "p2", seed: "s2", name: "Rovald Tamm", species: "troll", kind: "commoner", called: "hill rabble", role: "worshipper", rank: "veteran", stance: "fights", does: "Swells into a giant.",
       standout: { title: "the hidden mage", tactic: "Grabs the strongest." },
-      stat: stat({ ac: 20, hp: 2750, toHit: 16, dc: 22, attacksPerRound: 2, perRound: 3000, power: { name: "Roar", save: "wis", dc: 22, effect: "frighten", area: "cone", recharge: 6, text: "A roar." }, trick: { name: "Bone Bloom", sphere: "Life", size: "Area", text: "Bones burst.", line: 13, guide: "Each creature caught takes..." } }),
+      stat: stat({ ac: 20, hp: 2750, toHit: 16, dc: 22, attacksPerRound: 2, perRound: 3000, power: { name: "Roar", save: "wis", dc: 22, effect: "frighten", area: "cone", recharge: 6, text: "A roar." }, trick: { name: "Bone Bloom", sphere: "Life", size: "Area", intensity: "Moderate", text: "Bones burst.", line: 13, guide: "Each creature caught takes..." } }),
     },
     { ref: "p0", seed: "s0", name: "Grukk Hornsby", species: "minotaur", kind: "commoner", called: "hill rabble", role: "worshipper", rank: "villager", stance: "fights", does: "Swings.", stat: stat() },
     { ref: "p4", seed: "s4", name: "Mavra", species: "minotaur", kind: "commoner", called: "hill rabble", role: "worshipper", rank: "villager", stance: "flees", does: "Runs.", stat: stat() },
-    { ref: "p3", seed: "s3", name: "Vinnet Thistlebeard", species: "goatfolk", kind: "priest", role: "priest", rank: "soldier", person: "vinnet", stance: "shields", does: "Holds the steps.", stat: stat({ hp: 1110, ac: 18 }) },
+    { ref: "p3", seed: "s3", name: "Vinnet Thistlebeard", species: "goatfolk", kind: "priest", role: "priest", rank: "soldier", person: "vinnet", stance: "shields", does: "Holds the steps.", stat: stat({ hp: 300, ac: 18 }) },
   ],
 };
 
@@ -42,7 +42,7 @@ describe("crew page", () => {
     expect(html).toContain("3 of 4 fight. Together about 3,020 damage a round if every attack hits (1,510 if half do).");
     expect(html).toContain("<h3>Rovald Tamm, the hidden mage</h3><p><em>troll, veteran.</em> Grabs the strongest.</p>");
     expect(html).toContain("<li><strong>Roar</strong> (WIS save DC 22, cone, recharge 6): frighten. A roar.</li>");
-    expect(html).toContain("<strong>Bone Bloom</strong> (Life, Area: succeeds on 13+ on a d20)");
+    expect(html).toContain("<strong>Bone Bloom</strong> (Life, Moderate Area: succeeds on 13+ on a d20)");
     expect(html).toContain("<td>fights</td><td>15</td><td>400</td><td>+10</td><td>20</td><td>Swings.</td>");
     expect(html).toContain("goatfolk, priest (their own card)");
     // The two minotaur worshippers share one kit; the standout and the written priest have none there.

@@ -79,7 +79,7 @@ export interface Board {
   outside: PersonCard[];
 }
 
-const RANK_ORDER = ["monarch", "archmage", "general", "captain", "veteran", "soldier", "villager", "unranked"];
+const RANK_ORDER = ["monarch", "archmage", "general", "captain", "veteran", "soldier", "guard", "villager", "unranked"];
 const byRank = (a: PersonCard, b: PersonCard) => RANK_ORDER.indexOf(a.rank ?? "unranked") - RANK_ORDER.indexOf(b.rank ?? "unranked") || a.name.localeCompare(b.name);
 
 export function buildBoard(store: NemesisStore, atlas: Atlas | undefined): Board {
