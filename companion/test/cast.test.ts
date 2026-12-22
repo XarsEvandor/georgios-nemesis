@@ -344,6 +344,11 @@ describe("write-up of someone on record", () => {
     expect(painted.img).toBe("georgios-nemesis/x/alice-final.png");
     expect(painted.prototypeToken.texture.src).toBe("systems/dnd5e/tokens/humanoid/Lizardfolk.webp");
     expect((await NemesisStore.open(join(data, "worlds", "testland"), "testland")).get("persons", "alice")!.static.ac).toBe(kitFor("villager").ac);
+    // Someone not written up has no sheet yet, unless the GM keeps them without numbers on purpose (plot-locked).
+    await store.put("persons", { id: "mairy", name: "Mairy", rank: "unranked", state: "alive", look: "A little old woman.", flags: { plotLocked: true } });
+    await expect(svc.call("nemesis.actor", { world: "testland", id: "drogo" })).rejects.toThrow("Drogo has no stat block yet");
+    const mairy = (await svc.call("nemesis.actor", { world: "testland", id: "mairy" })) as any;
+    expect([mairy.name, mairy.items]).toEqual(["Mairy", []]);
   });
 
   it("keeps fixed Spheres and a set HP, and leaves plot-locked people to the GM", async () => {

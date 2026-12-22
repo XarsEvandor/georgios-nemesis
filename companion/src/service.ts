@@ -576,7 +576,8 @@ export class NemesisService {
       case "nemesis.actor": {
         const person = (await this.store(p.world)).get("persons", String(p.id));
         if (!person) throw new Error(`no person "${p.id}"`);
-        if (!person.static?.ac) throw new Error(`${person.name} has no stat block yet`);
+        // A plot character the GM keeps without numbers (Mairy) still gets a sheet; anyone else is written up first.
+        if (!person.static?.ac && !person.flags?.plotLocked) throw new Error(`${person.name} has no stat block yet`);
         return this.actorFor(p.world, person);
       }
       case "nemesis.portrait": {
