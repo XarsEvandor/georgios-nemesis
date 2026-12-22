@@ -239,8 +239,11 @@ export const fightKindOf = (kind: string | undefined): FightKind => (isFightKind
 /** The shared actor of one species and kind of a culture whose fight book is written. */
 export const fightActorKey = (culture: string, species: string, kind: FightKind) => `${slug(culture)}-${slug(species)}-${kind}`;
 
-/** A short mark of the book's contents: the shared actors are made again when the GM edits it. */
-export const fightVersion = (book: FightBook) => hashSeed(JSON.stringify({ kinds: book.kinds, species: book.species })).toString(36);
+/** The ladder the numbers come from: a new one makes every shared actor stale, like an edited book. */
+export const LADDER = "2026-12-22";
+
+/** A short mark of the book's contents and the ladder: the shared actors are made again when either changes. */
+export const fightVersion = (book: FightBook) => hashSeed(JSON.stringify({ kinds: book.kinds, species: book.species, ladder: LADDER })).toString(36);
 
 /** A trait's text with the kind's DC put in where Claude wrote "their DC". */
 export const withDc = (text: string, dc: number) => text.replace(/\b(?:against )?their DC\b/gi, (m) => (/^against/i.test(m) ? `against DC ${dc}` : `DC ${dc}`));
