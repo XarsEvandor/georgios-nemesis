@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildBoard } from "../src/board";
 import { applySeed, factionId, parseRuler, seedItems, slug, worldRecords, type Seed } from "../src/import";
-import { blumeHtml, casterHit, roundUp2, trickGuide } from "../src/actor";
+import { actorData, blumeHtml, casterHit, roundUp2, trickGuide } from "../src/actor";
 import { kitFor, powerAvg } from "../src/balance";
 import { BLUME_BANDS, HP_BANDS, personRules, rankBlume, sizeCap, successLine } from "../src/rules";
 import { PERSON, validate } from "../src/schema";
@@ -87,6 +87,13 @@ describe("world rules", () => {
     expect(personRules({ rank: "captain", static: { hp: 16_500, offBand: " " } })[0]).toMatch(/a captain has 2,800 to 4,400 HP/);
     expect(personRules({ rank: "unranked", static: { hp: 9_999_999 } })).toEqual([]);
   });
+  it("makes a sheet without numbers for someone the GM keeps that way", () => {
+    const a = actorData({ id: "mairy", name: "Mairy", species: "unknown", look: "A little old woman.", facts: ["Takes no gold."], rank: "unranked" } as never, { world: "w", img: "i.png", token: "t.webp" }) as any;
+    expect([a.name, a.img, a.items, a.prototypeToken.texture.src, a.flags["georgios-nemesis"].person]).toEqual(["Mairy", "i.png", [], "t.webp", "mairy"]);
+    expect(a.system.details.biography.value).toContain("Takes no gold.");
+    expect(a.system.attributes).toBeUndefined();
+  });
+
   it("scales damage with the ladder: the success line, the intensity cap, trick and power damage, Blume (GM, 2026-12-22)", () => {
     // Line = 9 + intensity + 2 x size: 10 (Minor Personal) to 20 (Ruinous Cataclysm); an older trick counts as Moderate.
     expect([successLine("Personal", "Minor"), successLine("Area", "Moderate"), successLine("Cataclysm", "Ruinous"), successLine("Area", undefined)]).toEqual([10, 13, 20, 13]);

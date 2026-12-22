@@ -308,6 +308,18 @@ export function fightHtml(person: NRecord): string {
 
 /** The actor for a person. `img` and `token` are Foundry paths (portrait and token art). */
 export function actorData(person: NRecord, o: { world: string; img: string; token: string }) {
+  // Someone the GM keeps without numbers (Mairy, cartoon logic): a sheet with their look and notes, nothing to roll.
+  if (!person.static?.attacks) {
+    const bio = `${person.look ? `<p>${esc(person.look)}</p>` : ""}${person.facts?.length ? `<ul>${person.facts.map((f: string) => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}${fightHtml(person)}`;
+    return {
+      name: person.name, type: "npc", img: o.img,
+      system: { details: { type: { value: "humanoid", custom: "", subtype: person.species ?? "" }, biography: { value: bio, public: "" } }, resources: { legact: { max: 0, spent: 0 }, legres: { max: 0, spent: 0 } } },
+      prototypeToken: { name: person.name, actorLink: true, disposition: 0, displayName: 20, displayBars: 20, texture: { src: o.token }, ring: { enabled: false, colors: { ring: null, background: null }, effects: 1, subject: { scale: 1, texture: null } }, sight: { enabled: false } },
+      items: [],
+      flags: { "georgios-nemesis": { world: o.world, person: person.id } },
+      // Typed as the full sheet so callers keep its shape; only people without numbers come this way.
+    } as never;
+  }
   const s = person.static as StatBlock;
   const tricks = (person.dynamic?.tricks ?? []) as Trick[];
   const spheres = (person.dynamic?.spheres ?? {}) as Record<string, number>;
