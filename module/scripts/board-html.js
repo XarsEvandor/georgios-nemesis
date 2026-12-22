@@ -229,7 +229,10 @@ export function journalHtml(person, t) {
     return body ? `<h2>${esc(title)}</h2><ul>${body}</ul>` : "";
   };
   const spheres = Object.entries(d.spheres ?? {}).map(([k, v]) => `${k} ${v}`).join(", ");
-  const line = { Personal: 11, Area: 13, Environment: 15, Cataclysm: 17 };
+  // The success line (rules.ts successLine): 9 + intensity (Minor 1 .. Ruinous 5) + 2 x size; older tricks count as Moderate.
+  const SIZE = ["Personal", "Area", "Environment", "Cataclysm"];
+  const INTENSITY = ["Minor", "Moderate", "Major", "Massive", "Ruinous"];
+  const line = (x) => 9 + (INTENSITY.indexOf(x.intensity ?? "Moderate") + 1 || 2) + 2 * Math.max(0, SIZE.indexOf(x.size));
   const p = n.paradigm ?? {};
   const m = n.mind ?? {};
   const tc = n.tactics ?? {};
@@ -252,7 +255,7 @@ export function journalHtml(person, t) {
     block(t("Notes.Tactics"), [item(t("Notes.Opening"), tc.opening), item(t("Notes.Pressure"), tc.pressure), item(t("Notes.Hurt"), tc.hurt), item(t("Notes.Retreat"), tc.retreat), item(t("Notes.Combo"), tc.combo), item(t("Notes.VsMages"), tc.vsMages), item(t("Notes.Terrain"), tc.terrain), item(t("Notes.Building"), tc.building)]),
     spheres ? `<h2>${esc(t("DynamicMagic"))}</h2><p>${esc(spheres)}${d.worldview ? `. ${esc(d.worldview)}` : ""}</p>` : "",
     block(t("Notes.Paradigm"), [item(t("Notes.Belief"), p.summary), item(t("Notes.Tools"), p.tools), item(t("Notes.Signs"), p.signs), item(t("Notes.Limits"), p.limits)]),
-    (d.tricks ?? []).length ? `<h3>${esc(t("Notes.Tricks"))}</h3><ul>${d.tricks.map((x) => `<li><strong>${esc(x.name)}</strong> (${esc(x.sphere)}, ${esc(x.size)}, ${line[x.size] ?? 11}+): ${esc(x.text)} <em>${esc(t("VsMages"))}</em> ${esc(x.vsMages)}</li>`).join("")}</ul>` : "",
+    (d.tricks ?? []).length ? `<h3>${esc(t("Notes.Tricks"))}</h3><ul>${d.tricks.map((x) => `<li><strong>${esc(x.name)}</strong> (${esc(x.sphere)}, ${esc(x.intensity ?? "Moderate")} ${esc(x.size)}, ${line(x)}+): ${esc(x.text)} <em>${esc(t("VsMages"))}</em> ${esc(x.vsMages)}</li>`).join("")}</ul>` : "",
     (n.spheres ?? []).length ? `<h3>${esc(t("Notes.Freeform"))}</h3>${n.spheres.map((u) => `<p><strong>${esc(u.sphere)} ${d.spheres?.[u.sphere] ?? ""}</strong></p>${li(u.uses)}`).join("")}` : "",
     block(t("Notes.Roleplay"), [item(t("Notes.Voice"), r.voice), item(t("Notes.Mannerisms"), r.mannerisms), ...(r.lines ?? []).map((x) => `<li><em>"${esc(x)}"</em></li>`), item(t("Notes.Threats"), r.threats), item(t("Notes.Bribes"), r.bribes), item(t("Notes.Flattery"), r.flattery), item(t("Notes.Mercy"), r.mercy), item(t("Notes.Secret"), r.secret)]),
     person.gmNotes?.length ? `<h2>${esc(t("GmNotes"))}</h2>${li(person.gmNotes)}` : "",
