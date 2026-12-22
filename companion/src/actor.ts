@@ -333,7 +333,8 @@ export function actorData(person: NRecord, o: { world: string; img: string; toke
   for (const t of s.traits ?? []) items.push(traitItem(person.id, t));
   const hit = casterHit(s, person.rank);
   for (const t of tricks) items.push(trickItem(person.id, t, spheres[t.sphere], s.trickDc, hit));
-  if (tricks.length) {
+  // A mage whose magic the GM works live has Spheres and no tricks; the sheet still lists the Spheres.
+  if (tricks.length || Object.keys(spheres).length) {
     items.push(utility(person.id, "dynamic", "Dynamic Magic", dynamicHtml(person, spheres), { type: "special", value: null, override: false, condition: "" }));
   }
   for (const e of s.edges ?? []) items.push(edgeItem(person.id, e));

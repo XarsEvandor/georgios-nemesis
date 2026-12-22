@@ -94,6 +94,13 @@ describe("world rules", () => {
     expect(a.system.attributes).toBeUndefined();
   });
 
+  it("keeps the Dynamic Magic item for a mage with Spheres and no tricks (GM, 2026-12-23)", () => {
+    const s = { hp: 1000, ac: 20, cr: 20, size: "med", speed: { walk: 30 }, scores: { str: 10, dex: 10, con: 10, int: 20, wis: 10, cha: 10 }, saves: [], attacksPerRound: 0, attacks: [], powers: [], resistances: [], trickDc: 25 };
+    const a = actorData({ id: "m", name: "M", rank: "unranked", static: s, dynamic: { spheres: { Time: 5, Forces: 5 }, tricks: [], worldview: "w" } } as never, { world: "w", img: "i.png", token: "t.webp" }) as any;
+    const dyn = a.items.find((i: any) => i.name === "Dynamic Magic");
+    expect(dyn?.system.description.value).toContain("Time 5, Forces 5");
+  });
+
   it("scales damage with the ladder: the success line, the intensity cap, trick and power damage, Blume (GM, 2026-12-22)", () => {
     // Line = 9 + intensity + 2 x size: 10 (Minor Personal) to 20 (Ruinous Cataclysm); an older trick counts as Moderate.
     expect([successLine("Personal", "Minor"), successLine("Area", "Moderate"), successLine("Cataclysm", "Ruinous"), successLine("Area", undefined)]).toEqual([10, 13, 20, 13]);
