@@ -230,7 +230,7 @@ export function trickGuide(size: string, intensity: string | undefined, dc: numb
   if (size === "Personal") return `Personal: ${reach}.`;
   const share = TRICK_SHARE[(intensity ?? "Moderate") as keyof typeof TRICK_SHARE] ?? TRICK_SHARE.Moderate;
   const dmg = hit ? `${roundUp2(share * hit).toLocaleString("en")} damage (${Math.round(share * 100)}% of the caster's hit)` : `${Math.round(share * 100)}% of the caster's hit`;
-  return `Through the world, each creature caught takes ${dmg}${dc ? `; DC ${dc} save (Dex to dodge, Str to hold, Con to endure) for half` : ""}. Each success past the first buys a longer hold, more targets, more harm or more reach.${share >= 0.5 ? " Cast only through a build-up the table can see." : ""} Size: ${reach}.`;
+  return `Through the world, each creature caught takes ${dmg}${dc ? `; DC ${dc} save (Dex to dodge, Str to hold, Con to endure) for half` : ""}. Each success past the first makes one thing better, whatever fits the scene.${share >= 0.5 ? " Cast only through a build-up the table can see." : ""} Size: ${reach}.`;
 }
 
 function trickItem(personId: string, t: Trick, rating: number | undefined, dc: number | undefined, hit: number | undefined) {
@@ -292,7 +292,7 @@ export function dynamicHtml(person: NRecord, spheres: Record<string, number>): s
   const uses = (n.spheres ?? []) as Array<{ sphere: string; uses: string[] }>;
   return [
     `<p>${esc(person.name)} works magic without paradox: ${Object.entries(spheres).map(([k, v]) => `${esc(k)} ${v}`).join(", ")}. Worldview: ${esc(person.dynamic?.worldview ?? "")}</p>`,
-    "<p>Roll a d20 per die: 1 to 4 fails, 5 up to the success line is chaos (the top of the band leans their way), the line or more succeeds. Line = 9 + intensity (Minor 1, Moderate 2, Major 3, Massive 4, Ruinous 5) + 2 x size (Personal 0, Area 1, Environment 2, Cataclysm 3). Each success past the first buys a longer hold, more targets, more harm or more reach. Each repeat of a working in the same fight raises its line by 2; it is the same working if the enemy would defend against it the same way. Each turn spent building adds a die, and the table sees it coming; if something breaks their focus, it is gone. Magic aimed at a mage's body or mind does nothing: it must go through the world.</p>",
+    "<p>Roll a d20 per die: 1 to 4 fails, 5 up to the success line is chaos (the top of the band leans their way), the line or more succeeds. Line = 9 + intensity (Minor 1, Moderate 2, Major 3, Massive 4, Ruinous 5) + 2 x size (Personal 0, Area 1, Environment 2, Cataclysm 3). Each success past the first makes one thing better, whatever fits the scene. Each repeat of a working in the same fight raises its line by 2; it is the same working if the enemy would defend against it the same way. Each turn spent building adds a die, and the table sees it coming; if something breaks their focus, it is gone. Magic aimed at a mage's body or mind does nothing: it must go through the world.</p>",
     p.summary || p.tools || p.signs || p.limits ? `<h3>Paradigm</h3><ul>${li("Belief", p.summary)}${li("Tools", p.tools)}${li("Signs", p.signs)}${li("Limits", p.limits)}</ul>` : "",
     uses.length ? `<h3>What else they can do</h3>${uses.map((u) => `<p><strong>${esc(u.sphere)} ${spheres[u.sphere] ?? ""}</strong></p><ul>${u.uses.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`).join("")}` : "",
   ].join("");
