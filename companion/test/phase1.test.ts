@@ -153,7 +153,7 @@ describe("generator", () => {
     const seeds = rollTables(tables, rng(1));
     expect(seeds).toEqual({ "First Name": "Vorga", Title: "the Tidewall" });
     const prompt = buildPrompt({ req: { faction: "march", rank: "captain", note: "guards the harbour" }, faction: s.get("factions", "march")!, superior: s.get("persons", "king-dimitrios-vi"), homeName: "Narkoc", seeds, lore, names: ["King Dimitrios VI"] });
-    for (const bit of ["Write a captain of the Kingdom of March.", "a Yotunn realm", "its folk are minotaurs; lizardfolk; trolls", "Home town: Narkoc.", "They answer to King Dimitrios VI", "2,800 to 4,400 HP and 338 to 358 Blume", "- First Name: Vorga", "## The GM asks\nguards the harbour", "do not reuse): King Dimitrios VI"]) expect(prompt).toContain(bit);
+    for (const bit of ["Write a captain of the Kingdom of March.", "a Yotunn realm", "its folk are minotaurs; lizardfolk; trolls", "Home town: Narkoc.", "They answer to King Dimitrios VI", "8,600 to 14,000 HP and 338 to 358 Blume", "- First Name: Vorga", "## The GM asks\nguards the harbour", "do not reuse): King Dimitrios VI"]) expect(prompt).toContain(bit);
   });
 
   it("saves a person that passes every check, and builds the actor", async () => {

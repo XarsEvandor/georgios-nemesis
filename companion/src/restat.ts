@@ -1,27 +1,30 @@
 /**
- * Moves records onto a new ladder (GM, 2026-12-22; DND/Content/magic-math/decisions.md): a person keeps
+ * Moves records onto a new ladder (GM, 2026-12-23: HP that fits what the party really deals; DND/Content/
+ * magic-math/decisions.md): a person keeps
  * their place inside their rank's HP band (a frail one stays frail), and their damage comes from the
  * new kit. To-hit, AC and DCs stay unless the person changes rank. Names, texts and everything the
  * table established stay as they are. `npm run restat` runs it over a world (dry by default).
  */
 
 import { diceFor, EDGE_SHARE, kitFor, powerAvg, type Rank } from "./balance";
-import { HP_BANDS } from "./rules";
+import { HP_BANDS, roundHp } from "./rules";
 import type { StatBlock } from "./actor";
 import type { NRecord } from "./store";
 
-/** The bands before 2026-12-22 (GM, 2026-11-19), to read where a person sat in theirs. */
-export const OLD_HP_BANDS: Record<string, [number, number]> = {
-  villager: [300, 600],
-  soldier: [800, 1_500],
-  veteran: [2_000, 3_500],
-  captain: [4_000, 7_000],
-  general: [8_000, 13_000],
-  archmage: [15_000, 20_000],
-  monarch: [15_000, 20_000],
-};
+/** The ladder this move brings, in the names of the copies it leaves behind. */
+export const LADDER = "party-damage-2026-12-23";
 
-const roundHp = (hp: number) => (hp >= 100 ? Math.round(hp / 10) * 10 : Math.round(hp));
+/** The bands of 2026-12-22, to read where a person sat in theirs. */
+export const OLD_HP_BANDS: Record<string, [number, number]> = {
+  villager: [10, 40],
+  guard: [120, 200],
+  soldier: [220, 460],
+  veteran: [840, 1_400],
+  captain: [2_800, 4_400],
+  general: [7_000, 11_000],
+  archmage: [11_000, 18_000],
+  monarch: [14_000, 22_000],
+};
 
 /** New HP: the same place in the new band as in the old one; off-band HP (the GM's own) scales with the band's middle. */
 export function restatHp(hp: number, oldRank: string, newRank: Rank, offBand: boolean): number {
@@ -62,7 +65,7 @@ const avg = (d: { number: number; die: number; bonus: number }) => Math.floor((d
 const roundOf = (s: Partial<StatBlock>) => (s.attacks?.[0] ? avg(s.attacks[0].dice) * (s.attacksPerRound ?? 1) : 0);
 
 /** A person on the new ladder, and what changed. Unranked people and people without numbers come back as they were. */
-export function restatPerson(given: NRecord, newRank?: Rank): { record: NRecord; change?: PersonChange } {
+export function restatPerson(given: NRecord, newRank?: Rank, ownHp?: number): { record: NRecord; change?: PersonChange } {
   const { record: rec, set } = withIntensity(given);
   const oldRank = String(rec.rank ?? "");
   const s = rec.static as StatBlock & { offBand?: string; trickDc?: number } | undefined;
@@ -74,7 +77,7 @@ export function restatPerson(given: NRecord, newRank?: Rank): { record: NRecord;
   const per = kit.damagePerRound / Math.max(1, kit.attacksPerRound);
   const stat = {
     ...s,
-    hp: restatHp(s.hp, oldRank, rank, offBand),
+    hp: ownHp ?? restatHp(s.hp, oldRank, rank, offBand),
     ...(moved ? { ac: kit.ac, cr: kit.cr, ...(s.trickDc !== undefined ? { trickDc: kit.dc } : {}) } : {}),
     // A record with only some numbers (a seed's HP) keeps only those.
     ...(s.attacks ? { attacks: s.attacks.map((a) => ({ ...a, ...(moved ? { toHit: kit.toHit } : {}), dice: diceFor(per, a.kind === "ranged" ? 8 : 10) })) } : {}),

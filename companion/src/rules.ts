@@ -6,7 +6,9 @@
  * 2^(Blume/100), so every 100 Blume doubles HP and damage. Villagers (farmers included), guards and
  * soldiers are Ogeia's people and keep fixed numbers: villagers at most 40 HP. From veteran up a rank is
  * placed against the party (240 bound Blume at the start, x5.3): a veteran falls in a third of a party
- * round, a captain in one, a general in 2.5, an archmage in 4, a monarch in 5. Species move a creature
+ * round, a captain in one, a general in 2.5, an archmage in 4, a monarch in 5. The party's round is the GM's
+ * measure of 2026-12-23 (55% of everyone's best round: 2,000 x5.3, and 3,000 x5.3 in a boss fight, so from
+ * general up), which put HP from veteran up three to four and a half times higher. Species move a creature
  * up or down inside its band. Everything above monarch the GM builds by hand ("unranked").
  */
 
@@ -19,12 +21,15 @@ export const HP_BANDS: Record<Exclude<Rank, "unranked">, [number, number]> = {
   villager: [10, 40],
   guard: [120, 200],
   soldier: [220, 460],
-  veteran: [840, 1_400],
-  captain: [2_800, 4_400],
-  general: [7_000, 11_000],
-  archmage: [11_000, 18_000],
-  monarch: [14_000, 22_000],
+  veteran: [2_500, 4_100],
+  captain: [8_600, 14_000],
+  general: [32_000, 50_000],
+  archmage: [48_000, 80_000],
+  monarch: [63_000, 98_000],
 };
+
+/** HP as it is written on a sheet: tens, and hundreds from ten thousand up. */
+export const roundHp = (hp: number) => (hp >= 10_000 ? Math.round(hp / 100) * 100 : hp >= 100 ? Math.round(hp / 10) * 10 : Math.round(hp));
 
 /** Blume band per rank (every 100 Blume doubles HP, damage and healing). */
 export const BLUME_BANDS: Record<Exclude<Rank, "unranked">, [number, number]> = {

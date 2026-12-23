@@ -45,7 +45,7 @@ const seed: Seed = {
   id: "session-1",
   persons: [
     { id: "king-dimitrios-vi", wants: ["A greater kingdom"] },
-    { id: "grand-magus", name: "Grand Magus", rank: "archmage", faction: "march", superior: "king-dimitrios-vi", static: { hp: 15_000 }, dynamic: { spheres: { Time: 5, Forces: 5, Correspondence: 4 }, only: true }, state: "alive" },
+    { id: "grand-magus", name: "Grand Magus", rank: "archmage", faction: "march", superior: "king-dimitrios-vi", static: { hp: 64_000 }, dynamic: { spheres: { Time: 5, Forces: 5, Correspondence: 4 }, only: true }, state: "alive" },
     { id: "alice", name: "Alice", species: "scaled folk", rank: "villager", faction: "march", home: 119, relationships: [{ kind: "spouse", with: "drogo" }], memory: [{ when: "session 1", text: "Found the party at the docks" }], state: "alive" },
     { id: "dracula", name: "Dracula", rank: "unranked", flags: { plotLocked: true }, gmNotes: ["secret"], state: "alive" },
   ],
@@ -80,11 +80,19 @@ describe("world rules", () => {
   it("keeps HP inside the GM's ladder (villagers at most 40, a guard between villager and soldier, a monarch about 5 rounds)", () => {
     expect(HP_BANDS.villager).toEqual([10, 40]);
     expect(HP_BANDS.guard).toEqual([120, 200]);
-    expect(HP_BANDS.archmage).toEqual([11_000, 18_000]);
+    expect(HP_BANDS.soldier).toEqual([220, 460]);
+    expect(HP_BANDS.archmage).toEqual([48_000, 80_000]);
+    // The GM's targets: rounds to fall to the party's round at 240 Blume (2,000 x5.3, 3,000 x5.3 from general up).
+    const rounds = (rank: "veteran" | "captain" | "general" | "archmage" | "monarch", base: number) => (HP_BANDS[rank][0] + HP_BANDS[rank][1]) / 2 / (base * 2 ** 2.4);
+    expect(rounds("veteran", 2_000)).toBeCloseTo(0.3, 1);
+    expect(rounds("captain", 2_000)).toBeCloseTo(1, 0);
+    expect(Math.abs(rounds("general", 3_000) - 2.5)).toBeLessThan(0.2);
+    expect(Math.abs(rounds("archmage", 3_000) - 4)).toBeLessThan(0.2);
+    expect(Math.abs(rounds("monarch", 3_000) - 5)).toBeLessThan(0.2);
     expect(personRules({ rank: "villager", static: { hp: 25 } })).toEqual([]);
     expect(personRules({ rank: "villager", static: { hp: 45 } })[0]).toMatch(/a villager has 10 to 40 HP, not 45/);
     expect(personRules({ rank: "captain", static: { hp: 16_500, offBand: "GM: the muscle of the host, tougher than his general" } })).toEqual([]);
-    expect(personRules({ rank: "captain", static: { hp: 16_500, offBand: " " } })[0]).toMatch(/a captain has 2,800 to 4,400 HP/);
+    expect(personRules({ rank: "captain", static: { hp: 16_500, offBand: " " } })[0]).toMatch(/a captain has 8,600 to 14,000 HP/);
     expect(personRules({ rank: "unranked", static: { hp: 9_999_999 } })).toEqual([]);
   });
   it("makes a sheet without numbers for someone the GM keeps that way", () => {
@@ -198,12 +206,12 @@ describe("board", () => {
   it("shows March with its king and archmage, its people, and the plot characters outside", async () => {
     const s = await freshStore();
     await applySeed(s, seed);
-    await s.put("persons", { id: "captain-vorn", name: "Captain Vorn", rank: "captain", faction: "march", superior: "grand-magus", static: { hp: 3_500 }, state: "alive" });
+    await s.put("persons", { id: "captain-vorn", name: "Captain Vorn", rank: "captain", faction: "march", superior: "grand-magus", static: { hp: 11_000 }, state: "alive" });
     const b = buildBoard(s, atlasOf(world(), { source: "map-maker", mapMakerWorld: "testland" }));
     const march = b.factions[0]!;
     expect(march.name).toBe("Kingdom of March");
     expect(march.ruler?.name).toBe("King Dimitrios VI");
-    expect(march.archmages.map((m) => [m.name, m.hp, m.dynamicOnly, m.spheres.map((x) => `${x.sphere} ${x.rating}`)])).toEqual([["Grand Magus", 15_000, true, ["Forces 5", "Time 5", "Correspondence 4"]]]);
+    expect(march.archmages.map((m) => [m.name, m.hp, m.dynamicOnly, m.spheres.map((x) => `${x.sphere} ${x.rating}`)])).toEqual([["Grand Magus", 64_000, true, ["Forces 5", "Time 5", "Correspondence 4"]]]);
     expect(march.archmages[0]!.superior).toEqual({ id: "king-dimitrios-vi", name: "King Dimitrios VI" });
     expect(march.chain.map((n) => n.person.name)).toEqual(["Captain Vorn"]);
     expect(march.people.map((p) => [p.name, p.home?.name, p.memory.length])).toEqual([["Alice", "Narkoc", 1]]);
@@ -241,7 +249,7 @@ describe("Foundry board HTML", () => {
     expect(pane).toMatch(/King Dimitrios VI <span class="gn-rank">Rank\.monarch<\/span>/);
     expect(pane).toMatch(/Grand Magus <span class="gn-rank">Rank\.archmage<\/span>/);
     expect(pane).toContain("Forces 5 · Time 5 · Correspondence 4 · <em>DynamicOnly</em>");
-    expect(pane).toContain("Hp(15,000)");
+    expect(pane).toContain("Hp(64,000)");
     expect(pane).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
     expect(pane).not.toContain("<script>");
     expect(pane.match(/data-uuid="JournalEntry\.abc"/g)).toHaveLength(1);
