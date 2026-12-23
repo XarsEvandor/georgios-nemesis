@@ -249,7 +249,6 @@ export function journalHtml(person, t) {
     block(t("Notes.Mind"), [item(t("Notes.Priorities"), m.priorities), item(t("Notes.Decisions"), m.decisions), item(t("Notes.Knows"), m.knows), item(t("Notes.Underlings"), m.underlings)]),
     `<h2>${esc(t("InAFight"))}</h2>`,
     row(t("CombatStyle"), person.combatStyle),
-    person.combatRole ? row(t("CombatRole"), t(`CombatRoles.${person.combatRole}`)) : "",
     row(t("Strength"), person.strength),
     row(t("Weakness"), person.weakness),
     s.hp ? `<p>${esc(t("StatLine", { hp: Number(s.hp).toLocaleString("en"), ac: s.ac ?? "?", attacks: s.attacksPerRound ?? 0 }))}</p>` : "",

@@ -7,7 +7,7 @@
  */
 
 import { diceFor, EDGE_SHARE, kitFor, powerAvg, type Rank } from "./balance";
-import { hasRole, HP_BANDS, roleStats, roundHp, type CombatRole } from "./rules";
+import { HP_BANDS, roundHp } from "./rules";
 import type { StatBlock } from "./actor";
 import type { NRecord } from "./store";
 
@@ -71,14 +71,13 @@ export function restatPerson(given: NRecord, newRank?: Rank, ownHp?: number): { 
   const s = rec.static as StatBlock & { offBand?: string; trickDc?: number } | undefined;
   if (!s?.hp || !oldRank || oldRank === "unranked") return { record: rec, ...(set.length ? { change: { id: rec.id, name: String(rec.name), rank: [oldRank, oldRank], hp: [0, 0], hit: [0, 0], tricks: set } } : {}) };
   const rank = (newRank ?? oldRank) as Rank;
-  const kit = kitFor(rank, rec.combatRole);
+  const kit = kitFor(rank);
   const moved = rank !== oldRank;
   const offBand = !!s.offBand?.trim();
   const per = kit.damagePerRound / Math.max(1, kit.attacksPerRound);
   const stat = {
     ...s,
-    // Their place in the band is read without the lean of their role, and the lean comes back after.
-    hp: ownHp ?? (offBand ? restatHp(s.hp, oldRank, rank, true) : roundHp(restatHp(s.hp / roleStats(oldRank, rec.combatRole).hp, oldRank, rank, false) * roleStats(rank, rec.combatRole).hp)),
+    hp: ownHp ?? restatHp(s.hp, oldRank, rank, offBand),
     ...(moved ? { ac: kit.ac, cr: kit.cr, ...(s.trickDc !== undefined ? { trickDc: kit.dc } : {}) } : {}),
     // A record with only some numbers (a seed's HP) keeps only those.
     ...(s.attacks ? { attacks: s.attacks.map((a) => ({ ...a, ...(moved ? { toHit: kit.toHit } : {}), dice: diceFor(per, a.kind === "ranged" ? 8 : 10) })) } : {}),
@@ -98,22 +97,4 @@ export function restatPerson(given: NRecord, newRank?: Rank, ownHp?: number): { 
   if (moved && stat.attacks?.length) stat.attacks = stat.attacks.map((a) => ({ ...a, dice: diceFor(kit.damagePerRound / Math.max(1, stat.attacksPerRound), a.kind === "ranged" ? 8 : 10) }));
   const record = { ...rec, rank, static: stat };
   return { record, change: { id: rec.id, name: String(rec.name), rank: [oldRank, rank], hp: [s.hp, stat.hp], hit: [roundOf(s), roundOf(stat)], ...(offBand ? { offBand } : {}), ...(set.length ? { tricks: set } : {}) } };
-}
-
-/**
- * Gives a person a role in a fight (or another one): HP and every damage number lean the role's way, the rest stays.
- * HP the GM set outside the band stays as it is. People below veteran, or without numbers, come back as they were.
- */
-export function giveRole(rec: NRecord, role: CombatRole): { record: NRecord; change?: PersonChange & { role: string } } {
-  const s = rec.static as StatBlock & { offBand?: string } | undefined, rank = String(rec.rank ?? "");
-  if (!s?.hp || !hasRole(rank) || rec.combatRole === role) return { record: rec };
-  const offBand = !!s.offBand?.trim(), from = roleStats(rank, rec.combatRole).hp, to = roleStats(rank, role).hp, kit = kitFor(rank as Rank, role);
-  const stat = {
-    ...s,
-    hp: offBand ? s.hp : roundHp((s.hp / from) * to),
-    ...(s.attacks ? { attacks: s.attacks.map((a) => ({ ...a, dice: diceFor(kit.damagePerRound / Math.max(1, s.attacksPerRound ?? kit.attacksPerRound), a.kind === "ranged" ? 8 : 10) })) } : {}),
-    ...(s.powers ? { powers: s.powers.map((p) => (p.dice ? { ...p, dice: diceFor(powerAvg(p, kit), 10) } : p)) } : {}),
-    ...(s.edges ? { edges: s.edges.map((e) => (e.dice ? { ...e, dice: diceFor(kit.damagePerRound * EDGE_SHARE, 10) } : e)) } : {}),
-  } as StatBlock;
-  return { record: { ...rec, combatRole: role, static: stat }, change: { id: rec.id, name: String(rec.name), rank: [rank, rank], role, hp: [s.hp, stat.hp], hit: [roundOf(s), roundOf(stat)], ...(offBand ? { offBand } : {}) } };
 }

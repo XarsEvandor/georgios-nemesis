@@ -103,12 +103,6 @@
     "Beliefs": "Beliefs",
     "InAFight": "In a fight",
     "CombatStyle": "Style",
-    "CombatRole": "Role",
-    "CombatRoles": {
-      "tank": "Tank",
-      "damage": "Damage",
-      "healer": "Healer"
-    },
     "Strength": "Strength",
     "Weakness": "Weakness",
     "StatLine": "{hp} HP, AC {ac}, {attacks} attacks a round.",

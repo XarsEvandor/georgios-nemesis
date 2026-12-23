@@ -212,12 +212,12 @@ export function roundUp2(x: number): number {
 }
 
 /** The caster's hit (one round of damage on one target): from their attacks, else from their rank's kit. */
-export function casterHit(s: Partial<StatBlock> | undefined, rank: string | undefined, role?: string): number | undefined {
+export function casterHit(s: Partial<StatBlock> | undefined, rank: string | undefined): number | undefined {
   if (s?.hit) return s.hit;
   const a = s?.attacks?.[0];
   if (a && s?.attacksPerRound) return average(a.dice) * s.attacksPerRound;
   try {
-    return rank && rank !== "unranked" ? kitFor(rank as Rank, role).damagePerRound : undefined;
+    return rank && rank !== "unranked" ? kitFor(rank as Rank).damagePerRound : undefined;
   } catch {
     return undefined;
   }
@@ -345,7 +345,7 @@ export function actorData(person: NRecord, o: { world: string; img: string; toke
   for (const a of s.attacks) items.push(attackItem(person.id, a));
   for (const p of s.powers) items.push(powerItem(person.id, p));
   for (const t of s.traits ?? []) items.push(traitItem(person.id, t));
-  const hit = casterHit(s, person.rank, person.combatRole);
+  const hit = casterHit(s, person.rank);
   for (const t of tricks) items.push(trickItem(person.id, t, spheres[t.sphere], s.trickDc, hit));
   // A mage whose magic the GM works live has Spheres and no workings; the sheet still lists the Spheres.
   if (tricks.length || Object.keys(spheres).length) {

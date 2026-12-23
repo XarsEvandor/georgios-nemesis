@@ -7,7 +7,7 @@
  * reads that; limits that need numbers are checked afterwards by cardProblems().
  */
 
-import { COMBAT_ROLES, INTENSITIES, SIZES, SPHERES } from "./schema";
+import { INTENSITIES, SIZES, SPHERES } from "./schema";
 import type { Ability } from "./actor";
 import type { RankKit } from "./balance";
 
@@ -42,8 +42,6 @@ export interface Card {
   /** Counterable edges in place of legendary actions and resistances; numbers are added later. */
   edges?: Array<{ name: string; kind: (typeof EDGE_KINDS)[number]; text: string; counter: string; source: string; save: (typeof SAVES)[number] | "none"; damageType: (typeof DAMAGE_TYPES)[number] | "none" }>;
   combatStyle: string;
-  /** Their role in a fight; it leans their numbers from veteran up. */
-  combatRole?: (typeof COMBAT_ROLES)[number];
   strength: string;
   weakness: string;
   art: string;
@@ -65,7 +63,7 @@ const strs = (description: string) => ({ type: "array", items: { type: "string" 
 export const CARD_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["name", "species", "sex", "look", "role", "personality", "wants", "fears", "beliefs", "worldview", "toughness", "abilities", "spheres", "tricks", "attacks", "powers", "resistances", "edges", "combatStyle", "combatRole", "strength", "weakness", "art", "notes"],
+  required: ["name", "species", "sex", "look", "role", "personality", "wants", "fears", "beliefs", "worldview", "toughness", "abilities", "spheres", "tricks", "attacks", "powers", "resistances", "edges", "combatStyle", "strength", "weakness", "art", "notes"],
   properties: {
     name: str("Personal name, in the style of the faction's culture; a title may follow"),
     aliases: strs("Other names people use: epithets, titles, nicknames"),
@@ -133,7 +131,6 @@ export const CARD_SCHEMA = {
       },
     },
     combatStyle: str("How they fight, one or two sentences"),
-    combatRole: { enum: [...COMBAT_ROLES], description: "What that makes them in a fight: tank (stands in front and takes the blows), damage (hits hard, falls sooner) or healer (keeps the others going)" },
     strength: str("Their greatest edge in a fight"),
     weakness: str("A real weakness the party could find and use"),
     art: str("A portrait prompt for an image model: one paragraph, concrete; species anatomy spelled out, build, face, clothes, weapon, pose, setting and light. No names, no text in the image. Never a human unless the species is human"),

@@ -12,7 +12,7 @@
  * up or down inside its band. Everything above monarch the GM builds by hand ("unranked").
  */
 
-import { COMBAT_ROLES, INTENSITIES, RANKS, SIZES } from "./schema";
+import { INTENSITIES, RANKS, SIZES } from "./schema";
 
 export type Rank = (typeof RANKS)[number];
 
@@ -27,29 +27,6 @@ export const HP_BANDS: Record<Exclude<Rank, "unranked">, [number, number]> = {
   archmage: [48_000, 80_000],
   monarch: [63_000, 98_000],
 };
-
-export type CombatRole = (typeof COMBAT_ROLES)[number];
-
-/**
- * Roles (GM, 2026-12-24): "I just want their base stats to reflect their roles a bit". From veteran up a tank has
- * a quarter more HP and hits softer, a damage dealer the reverse, a healer hits softer. HP x hits stays the same for
- * the first two, so a rank is as dangerous as before. How they fight is theirs, not the role's.
- */
-export const ROLE_STATS: Record<CombatRole, { hp: number; hit: number }> = {
-  tank: { hp: 1.25, hit: 0.8 },
-  damage: { hp: 0.8, hit: 1.25 },
-  healer: { hp: 1, hit: 0.8 },
-};
-const NO_ROLE = { hp: 1, hit: 1 };
-/** Roles start at veteran; the people of Ogeia have none. */
-export function hasRole(rank: string | undefined): boolean {
-  const band = rank && rank !== "unranked" ? HP_BANDS[rank as keyof typeof HP_BANDS] : undefined;
-  return !!band && band[0] >= HP_BANDS.veteran[0];
-}
-/** What a role does to a rank's numbers: nothing below veteran, or without one. */
-export function roleStats(rank: string | undefined, role: string | undefined): { hp: number; hit: number } {
-  return hasRole(rank) ? ROLE_STATS[role as CombatRole] ?? NO_ROLE : NO_ROLE;
-}
 
 /** HP as it is written on a sheet: tens, and hundreds from ten thousand up. */
 export const roundHp = (hp: number) => (hp >= 10_000 ? Math.round(hp / 100) * 100 : hp >= 100 ? Math.round(hp / 10) * 10 : Math.round(hp));
@@ -90,7 +67,6 @@ export function sizeCap(rating: number): (typeof SIZES)[number] {
 
 export interface PersonLike {
   rank?: string;
-  combatRole?: string;
   /** offBand: the GM's reason this person's HP sits outside their rank's band; the band check then steps aside. */
   static?: { hp?: number; powers?: Array<{ name: string }>; offBand?: string };
   dynamic?: { spheres?: Record<string, number>; only?: boolean; tricks?: Array<{ name: string; sphere: string; size: string; intensity?: string }> };
@@ -99,10 +75,7 @@ export interface PersonLike {
 /** Rule problems for a person record ("path: problem" lines, empty when it obeys the rules). */
 export function personRules(p: PersonLike): string[] {
   const errs: string[] = [];
-  const own = p.rank && p.rank !== "unranked" ? HP_BANDS[p.rank as keyof typeof HP_BANDS] : undefined;
-  // A role stretches the band its own way; an HP that was set before the role still fits.
-  const lean = roleStats(p.rank, p.combatRole).hp;
-  const band = own && [Math.round(own[0] * Math.min(1, lean)), Math.round(own[1] * Math.max(1, lean))] as const;
+  const band = p.rank && p.rank !== "unranked" ? HP_BANDS[p.rank as keyof typeof HP_BANDS] : undefined;
   const hp = p.static?.hp;
   if (band && hp !== undefined && !p.static?.offBand?.trim() && (hp < band[0] || hp > band[1])) errs.push(`$.static.hp: a ${p.rank} has ${band[0].toLocaleString("en")} to ${band[1].toLocaleString("en")} HP, not ${hp.toLocaleString("en")}`);
   if (p.dynamic?.only && p.static?.powers?.length) errs.push("$.static.powers: this person uses only dynamic magic, so they have no static spells or innate powers");
