@@ -31,15 +31,14 @@ export const HP_BANDS: Record<Exclude<Rank, "unranked">, [number, number]> = {
 export type CombatRole = (typeof COMBAT_ROLES)[number];
 
 /**
- * Roles (GM, 2026-12-24): one thing counts double, for player characters and NPCs alike. A rank's own numbers are the
- * average, so from veteran up HP and hits start 0.7 lower and the role doubles its own: a tank ends at 1.4 HP and
- * 0.7 hits, a damage dealer the reverse, a healer at 0.7 of both with healing doubled. HP x hits stays about the same
- * for the first two, so a rank is as dangerous as before. How they fight is theirs, not the role's.
+ * Roles (GM, 2026-12-24): "I just want their base stats to reflect their roles a bit". From veteran up a tank has
+ * a quarter more HP and hits softer, a damage dealer the reverse, a healer hits softer. HP x hits stays the same for
+ * the first two, so a rank is as dangerous as before. How they fight is theirs, not the role's.
  */
 export const ROLE_STATS: Record<CombatRole, { hp: number; hit: number }> = {
-  tank: { hp: 1.4, hit: 0.7 },
-  damage: { hp: 0.7, hit: 1.4 },
-  healer: { hp: 0.7, hit: 0.7 },
+  tank: { hp: 1.25, hit: 0.8 },
+  damage: { hp: 0.8, hit: 1.25 },
+  healer: { hp: 1, hit: 0.8 },
 };
 const NO_ROLE = { hp: 1, hit: 1 };
 /** Roles start at veteran; the people of Ogeia have none. */

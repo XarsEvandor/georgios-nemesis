@@ -86,10 +86,11 @@ npm test
 npm run typecheck
 ```
 
-## Roles in a fight
-
-`npm run roles -- --world <id> --role <who>=<tank|damage|healer> ... [--write]` gives people their role in a fight. One thing counts double: HP, damage or healing. The rank's numbers are the average, so from veteran up a tank has HP x1.4 and hits x0.7, a damage dealer the reverse, a healer both x0.7 with healing doubled (any healing in their texts is the GM's to double). New people get one when they are written.
-
 ## Credits
 
 The lion in `assets/lion.svg` is by Lorc, from [game-icons.net](https://game-icons.net), under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+
+
+## Roles in a fight
+
+`npm run roles -- --world <id> --role <who>=<tank|damage|healer> ... [--write]` gives people their role in a fight. From veteran up it leans their numbers a little: a tank has 25% more HP and hits 20% softer, a damage dealer the reverse, a healer hits 20% softer. New people get one when they are written.
