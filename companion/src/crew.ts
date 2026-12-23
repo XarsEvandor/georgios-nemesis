@@ -183,7 +183,7 @@ export const CREW_SCHEMA = {
           moves: { type: "array", items: TRAIT, description: "One to three moves that make them more than their kit" },
           trick: {
             type: "object", additionalProperties: false, required: ["name", "sphere", "size", "intensity", "text", "vsMages"],
-            description: "Only for one who works dynamic magic: one trick. Personal and at most Moderate for villager, guard and soldier; up to Area and Major for veteran and captain",
+            description: "Only for one who works dynamic magic: one working. Personal and at most Moderate for villager, guard and soldier; up to Area and Major for veteran and captain",
             properties: { name: str("Short"), sphere: { enum: [...SPHERES] }, size: { enum: [...SIZES] }, intensity: { enum: [...INTENSITIES], description: "How hard it hits" }, text: str("What it does, one or two sentences"), vsMages: str("How it reaches a mage through the world") },
           },
           tactic: str("How they fight, one line"),
@@ -202,7 +202,7 @@ export const CREW_SYSTEM = `You set up a fight for a Game Master's D&D campaign.
 Rules you never break:
 - No fixed structure. A crew may be villagers thugging it out, a gang with a lieutenant or two, a mob around a mini boss, a room hiding one real danger, or nobody special at all. Fit the place, the faction and the people; follow the GM's note when there is one.
 - Give every person a stance and one line of what they do, using their kit: name their attacks and traits.
-- Standouts are few (none to three unless the GM asks for more) and are someone in the crew. A standout gets a title, a rank (villager, guard, soldier, veteran or captain), one to three attacks, an innate power only from the guard rank up (most guards have none: give a guard one only when who they are calls for it), one to three moves (no damage numbers; a save is "against their DC"), a dynamic-magic trick only if they work magic (Personal and at most Moderate for villager, guard and soldier; up to Area and Major for veteran and captain), and a line of tactic. Some villagers work magic without knowing it is magic: name and describe such a trick as they understand it (a tradition, a knack, a discipline), never as magic. People marked "written" have their own card and are never standouts.
+- Standouts are few (none to three unless the GM asks for more) and are someone in the crew. A standout gets a title, a rank (villager, guard, soldier, veteran or captain), one to three attacks, an innate power only from the guard rank up (most guards have none: give a guard one only when who they are calls for it), one to three moves (no damage numbers; a save is "against their DC"), a dynamic-magic working only if they work magic (Personal and at most Moderate for villager, guard and soldier; up to Area and Major for veteran and captain), and a line of tactic. Some villagers work magic without knowing it is magic: name and describe such a working as they understand it (a tradition, a knack, a discipline), never as magic. People marked "written" have their own card and are never standouts.
 - The numbers (AC, HP, to-hit, damage, DCs) come from the GM's tables, never from you.
 - Plain, specific lines the GM reads mid-fight. Invent nothing about the wider world (no new realms, wars, gods or history).
 
@@ -263,7 +263,7 @@ function personLine(i: CrewInput, p: CrewPerson): string {
   if (rec) {
     const s = rec.static as StatBlock | undefined;
     const tricks = ((rec.dynamic?.tricks ?? []) as Trick[]).map((t) => t.name);
-    return `${rec.name}, ${rec.species ?? p.species}, ${p.role} (written, ${rec.rank ?? "villager"}): ${(s?.attacks ?? []).map((a) => a.name).join(", ") || "no attacks"}${tricks.length ? `; tricks ${tricks.join(", ")}` : ""}`;
+    return `${rec.name}, ${rec.species ?? p.species}, ${p.role} (written, ${rec.rank ?? "villager"}): ${(s?.attacks ?? []).map((a) => a.name).join(", ") || "no attacks"}${tricks.length ? `; workings ${tricks.join(", ")}` : ""}`;
   }
   const extra = speciesLine(i.folk, p.species);
   return `${p.name}, ${p.species}, ${p.role}; ${kitLine(i.folk, fightKindOf(p.kind))}${extra ? `; ${extra}` : ""}`;
@@ -314,11 +314,11 @@ export function crewProblems(i: CrewInput, a: CrewAnswer): string[] {
     if (s.trick) {
       const max = kitFor(s.rank).spheres.max;
       const needs: Record<string, number> = { Personal: 1, Area: 3, Environment: 4, Cataclysm: 5 };
-      if ((needs[s.trick.size] ?? 9) > max) out.push(`standout ${s.ref}: a ${s.rank}'s trick is ${max >= 3 ? "Area" : "Personal"} at most`);
+      if ((needs[s.trick.size] ?? 9) > max) out.push(`standout ${s.ref}: a ${s.rank}'s working is ${max >= 3 ? "Area" : "Personal"} at most`);
       const top = INTENSITIES[Math.min(max, 3) - 1];
-      if (!INTENSITIES.includes(s.trick.intensity as (typeof INTENSITIES)[number])) out.push(`standout ${s.ref}: give the trick an intensity`);
-      else if (INTENSITIES.indexOf(s.trick.intensity as (typeof INTENSITIES)[number]) > INTENSITIES.indexOf(top)) out.push(`standout ${s.ref}: a ${s.rank}'s trick is ${top} at most`);
-      if (blank(s.trick.vsMages)) out.push(`standout ${s.ref}: say how the trick reaches a mage through the world`);
+      if (!INTENSITIES.includes(s.trick.intensity as (typeof INTENSITIES)[number])) out.push(`standout ${s.ref}: give the working an intensity`);
+      else if (INTENSITIES.indexOf(s.trick.intensity as (typeof INTENSITIES)[number]) > INTENSITIES.indexOf(top)) out.push(`standout ${s.ref}: a ${s.rank}'s working is ${top} at most`);
+      if (blank(s.trick.vsMages)) out.push(`standout ${s.ref}: say how the working reaches a mage through the world`);
     }
   }
   return out;
@@ -347,7 +347,7 @@ export function standoutStatBlock(s: Standout, species: string): StatBlock {
   return stat;
 }
 
-/** The Sphere rating a standout's trick needs (Personal 2, Area 3), within their rank. */
+/** The Sphere rating a standout's working needs (Personal 2, Area 3), within their rank. */
 const trickRating = (s: Standout) => Math.min(kitFor(s.rank).spheres.max, s.trick?.size === "Area" ? 3 : 2);
 
 function withTrick(line: StatLine, s: Standout, dc: number): StatLine {

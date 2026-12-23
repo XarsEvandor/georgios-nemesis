@@ -751,7 +751,7 @@ describe("crews: who fights at a place, and how", () => {
     expect(crewProblems(input, bad)).toEqual([
       "give these people a stance too: p1",
       "these refs are not among the people listed: p9",
-      "standout p2: a soldier's trick is Personal at most",
+      "standout p2: a soldier's working is Personal at most",
       "standout p3 is a written person; they fight from their own card",
     ]);
   });

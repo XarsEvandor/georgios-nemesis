@@ -27,7 +27,7 @@ export interface RankKit {
   attacksPerRound: number;
   /** One round of their damage on one target when every attack hits (averages): the rank's hit. */
   damagePerRound: number;
-  /** DC of innate powers, and of the saves a trick's hazard allows. */
+  /** DC of innate powers, and of the saves a working's hazard allows. */
   dc: number;
   /** Most innate (static) powers. */
   powers: number;
@@ -73,15 +73,15 @@ export const KITS: Record<Rank, Omit<RankKit, "rank" | "hp" | "blume">> = {
 };
 
 /**
- * Damage of a trick that hurts through the world (GM, 2026-12-22): to each creature caught, a share of
+ * Damage of a working that hurts through the world (GM, 2026-12-22): to each creature caught, a share of
  * the caster's own hit (damagePerRound) by intensity, with the save its hazard allows (Dex to dodge,
  * Str to hold, Con to endure) at the caster's DC for half. Size decides who is caught, not how hard.
  * Massive and Ruinous break the area cap from captain up, so an NPC casts them only through a build-up
- * the table can see. Personal tricks change the caster. Replaces the old share-of-max-HP TRICK_DAMAGE.
+ * the table can see. Personal workings change the caster. Replaces the old share-of-max-HP TRICK_DAMAGE.
  */
 export const TRICK_SHARE: Record<(typeof INTENSITIES)[number], number> = { Minor: 0.07, Moderate: 0.15, Major: 0.2, Massive: 0.5, Ruinous: 0.8 };
 
-/** Who a trick of each size catches. */
+/** Who a working of each size catches. */
 export const SIZE_REACH: Record<(typeof SIZES)[number], string> = {
   Personal: "changes the caster (armour, speed, a second shape); no area damage",
   Area: "one group, about 20 ft",
@@ -104,7 +104,7 @@ export function kitFor(rank: Rank): RankKit {
 export function kitText(k: RankKit): string {
   return [
     `A ${k.rank} has ${k.hp[0].toLocaleString("en")} to ${k.hp[1].toLocaleString("en")} HP and ${k.blume[0]} to ${k.blume[1]} Blume.`,
-    `Dynamic magic: ${k.spheres.count[0] === k.spheres.count[1] ? k.spheres.count[0] : `${k.spheres.count[0]} to ${k.spheres.count[1]}`} Sphere(s), each rated 1 to ${k.spheres.max}; ${k.tricks[0] === k.tricks[1] ? k.tricks[0] : `${k.tricks[0]} to ${k.tricks[1]}`} signature trick(s), each with a size and an intensity (Minor, Moderate, Major, Massive, Ruinous) no higher than its Sphere rating (Minor 1 .. Ruinous 5).`,
+    `Dynamic magic: ${k.spheres.count[0] === k.spheres.count[1] ? k.spheres.count[0] : `${k.spheres.count[0]} to ${k.spheres.count[1]}`} Sphere(s), each rated 1 to ${k.spheres.max}; ${k.tricks[0] === k.tricks[1] ? k.tricks[0] : `${k.tricks[0]} to ${k.tricks[1]}`} signature working(s), each with a size and an intensity (Minor, Moderate, Major, Massive, Ruinous) no higher than its Sphere rating (Minor 1 .. Ruinous 5).`,
     k.mayBeDynamicOnly ? "They may fight with dynamic magic alone (then give no attacks and no innate powers)." : `One to three attacks (weapons or natural); they make ${k.attacksPerRound} a round.`,
     k.rank === "guard"
       ? "Some guards have one innate power that calls for a saving throw (a priest's rite, an alchemist's flask); most have none: give one only when who they are calls for it."

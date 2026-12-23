@@ -229,7 +229,7 @@ export function journalHtml(person, t) {
     return body ? `<h2>${esc(title)}</h2><ul>${body}</ul>` : "";
   };
   const spheres = Object.entries(d.spheres ?? {}).map(([k, v]) => `${k} ${v}`).join(", ");
-  // The success line (rules.ts successLine): 9 + intensity (Minor 1 .. Ruinous 5) + 2 x size; older tricks count as Moderate.
+  // The success line (rules.ts successLine): 9 + intensity (Minor 1 .. Ruinous 5) + 2 x size; older workings count as Moderate.
   const SIZE = ["Personal", "Area", "Environment", "Cataclysm"];
   const INTENSITY = ["Minor", "Moderate", "Major", "Massive", "Ruinous"];
   const line = (x) => 9 + (INTENSITY.indexOf(x.intensity ?? "Moderate") + 1 || 2) + 2 * Math.max(0, SIZE.indexOf(x.size));

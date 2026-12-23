@@ -147,7 +147,7 @@ export const PERSON: Schema = obj({
     worldview: TEXT,
     tricks: list(obj({
       name: TEXT, sphere: { enum: SPHERES }, size: { enum: SIZES }, text: TEXT,
-      intensity: { enum: INTENSITIES, description: "how hard it hits; at most the Sphere rating (Minor 1 .. Ruinous 5). Older tricks without one count as Moderate" },
+      intensity: { enum: INTENSITIES, description: "how hard it hits; at most the Sphere rating (Minor 1 .. Ruinous 5). Older workings without one count as Moderate" },
       vsMages: { ...TEXT, description: "how it reaches a mage through the world; direct magic does nothing to a mage" },
     }, ["name", "sphere", "size", "text", "vsMages"]), 4),
   }),

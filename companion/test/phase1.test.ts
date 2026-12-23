@@ -134,7 +134,7 @@ describe("card rules", () => {
     expect(cardProblems(bad, kit)).toEqual([
       "spheres: a captain has 2 to 3 Spheres, not 1",
       "spheres: Matter 5 is outside 1 to 3 for a captain",
-      "tricks: a captain has 3 to 4 tricks, not 1",
+      "tricks: a captain has 3 to 4 workings, not 1",
       'tricks: "Sea Swallow" uses Time, which is not among their Spheres',
       'tricks: "Sea Swallow" must say how it reaches a mage through the world',
       "powers: a captain has at most 2 innate powers, not 3",

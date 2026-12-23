@@ -44,13 +44,13 @@ export function rankBlume(rank: string | undefined): number | undefined {
   return b ? Math.round((b[0] + b[1]) / 2) : undefined;
 }
 
-/** A trick's intensity on the success line (Minor 1 .. Ruinous 5); older tricks without one count as Moderate. */
+/** A working's intensity on the success line (Minor 1 .. Ruinous 5); older workings without one count as Moderate. */
 export function intensityValue(intensity: string | undefined): number {
   const i = INTENSITIES.indexOf((intensity ?? "Moderate") as (typeof INTENSITIES)[number]);
   return i < 0 ? 2 : i + 1;
 }
 
-/** The d20 line a trick needs (GM, 2026-12-20): 9 + intensity + 2 x size, so 10 (Minor Personal) to 20 (Ruinous Cataclysm). */
+/** The d20 line a working needs (GM, 2026-12-20): 9 + intensity + 2 x size, so 10 (Minor Personal) to 20 (Ruinous Cataclysm). */
 export function successLine(size: string, intensity: string | undefined): number {
   return 9 + intensityValue(intensity) + 2 * Math.max(0, SIZES.indexOf(size as (typeof SIZES)[number]));
 }
@@ -82,7 +82,7 @@ export function personRules(p: PersonLike): string[] {
     }
     const cap = sizeCap(rating);
     if (SIZES.indexOf(t.size as (typeof SIZES)[number]) > SIZES.indexOf(cap)) errs.push(`$.dynamic.tricks[${i}]: ${t.sphere} ${rating} reaches ${cap} effects, not ${t.size}`);
-    // The intensity cap (GM, 2026-12-22): a trick hits no harder than its Sphere rating (Minor 1 .. Ruinous 5).
+    // The intensity cap (GM, 2026-12-22): a working hits no harder than its Sphere rating (Minor 1 .. Ruinous 5).
     if (t.intensity && intensityValue(t.intensity) > rating) errs.push(`$.dynamic.tricks[${i}]: ${t.sphere} ${rating} reaches ${INTENSITIES[rating - 1]} at most, not ${t.intensity}`);
   }
   return errs;

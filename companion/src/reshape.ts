@@ -38,7 +38,7 @@ export const RESHAPE_SCHEMA = {
   },
 } as const;
 
-export const RESHAPE_SYSTEM = `You fix a person's body in a Game Master's D&D campaign world (Ogeia, dark gothic fantasy). They were written in a body their species does not have; you are given the body they truly have. Rewrite only the lines that describe their body (head, horns, size, build, hide, how they move, what their body does in a fight), so every line fits that body. Keep everything else exactly: their name, voice, habits, wants, fears, history, tricks' effects and game sense. Keep each line's length and style. A line that already fits stays out of your answer. The picture description ("art.base") is for an image model: one concrete paragraph, no names, stating what is in the picture. Answer only with the structured output.`;
+export const RESHAPE_SYSTEM = `You fix a person's body in a Game Master's D&D campaign world (Ogeia, dark gothic fantasy). They were written in a body their species does not have; you are given the body they truly have. Rewrite only the lines that describe their body (head, horns, size, build, hide, how they move, what their body does in a fight), so every line fits that body. Keep everything else exactly: their name, voice, habits, wants, fears, history, workings' effects and game sense. Keep each line's length and style. A line that already fits stays out of your answer. The picture description ("art.base") is for an image model: one concrete paragraph, no names, stating what is in the picture. Answer only with the structured output.`;
 
 export function reshapePrompt(rec: NRecord, body: Body, note?: string): string {
   return [

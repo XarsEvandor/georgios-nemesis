@@ -75,13 +75,13 @@ export const CARD_SCHEMA = {
     wants: strs("One to three things they want, concrete"),
     fears: strs("One to three things they fear"),
     beliefs: strs("One to three things they hold true, including about the Lord"),
-    worldview: str("How they believe their magic works (their paradigm), one sentence; every trick must fit it"),
+    worldview: str("How they believe their magic works (their paradigm), one sentence; every working must fit it"),
     toughness: { enum: ["frail", "average", "hardy"], description: "How tough their kind is within their rank: a troll is hardy, a goblin frail" },
     abilities: { type: "array", items: { enum: [...SAVES] }, maxItems: 6, description: "Their six abilities (str, dex, con, int, wis, cha) from strongest to weakest, each once. Fit the person: a brute leads with str, an archer or a sneak with dex, a scholar or an artificer with int, a priest or a tracker with wis, a courtier or a demagogue with cha. A caster who fights without weapons never leads with str" },
     spheres: { type: "array", items: { type: "object", additionalProperties: false, required: ["sphere", "rating"], properties: { sphere: { enum: [...SPHERES] }, rating: { type: "integer", description: "1 to 5, within the rank's limit" } } } },
     tricks: {
       type: "array",
-      description: "Signature dynamic-magic tricks, each with its Sphere, size and intensity",
+      description: "Signature dynamic-magic workings, each with its Sphere, size and intensity",
       items: {
         type: "object", additionalProperties: false, required: ["name", "sphere", "size", "intensity", "text", "vsMages"],
         properties: {
@@ -89,7 +89,7 @@ export const CARD_SCHEMA = {
           sphere: { enum: [...SPHERES] },
           size: { enum: [...SIZES], description: "Personal, Area, Environment or Cataclysm; no bigger than the Sphere rating allows" },
           intensity: { enum: [...INTENSITIES], description: "How hard it hits: Minor, Moderate, Major, Massive or Ruinous; no higher than the Sphere rating (Minor 1 .. Ruinous 5)" },
-          text: str("What the trick does, one or two sentences, fitting the worldview"),
+          text: str("What the working does, one or two sentences, fitting the worldview"),
           vsMages: str("How it hurts or hinders a mage THROUGH THE WORLD (ground, air, fire, water, light, soldiers, objects); direct magic on a mage's body or mind does nothing"),
         },
       },
@@ -116,7 +116,7 @@ export const CARD_SCHEMA = {
     resistances: { type: "array", items: { enum: [...DAMAGE_TYPES] }, description: "Damage types their kind shrugs off; none to three" },
     edges: {
       type: "array",
-      description: "What they have IN PLACE of legendary actions and legendary resistances (this game has none of those). Each edge is a mechanic the party can see coming and counter: a lair feature on the battlefield (signallers, a war drum, a brazier, a rampart, a machine) that acts on initiative 20 until broken or silenced; a trap laid before the fight that can be spotted and disarmed; a decoy that a check or a hit sees through; a reaction with a trigger the table can see; a phase change with a visible cause that can be stopped. Fit their paradigm, tricks and troops. How many: see the rank. Numbers are added later",
+      description: "What they have IN PLACE of legendary actions and legendary resistances (this game has none of those). Each edge is a mechanic the party can see coming and counter: a lair feature on the battlefield (signallers, a war drum, a brazier, a rampart, a machine) that acts on initiative 20 until broken or silenced; a trap laid before the fight that can be spotted and disarmed; a decoy that a check or a hit sees through; a reaction with a trigger the table can see; a phase change with a visible cause that can be stopped. Fit their paradigm, workings and troops. How many: see the rank. Numbers are added later",
       items: {
         type: "object", additionalProperties: false, required: ["name", "kind", "text", "counter", "source", "save", "damageType"],
         properties: {
@@ -137,7 +137,7 @@ export const CARD_SCHEMA = {
     notes: {
       type: "object",
       additionalProperties: false,
-      description: "Notes for the GM to run this person on the fly. Short, concrete, specific to them; name their real tricks, attacks and powers",
+      description: "Notes for the GM to run this person on the fly. Short, concrete, specific to them; name their real workings, attacks and powers",
       required: ["paradigm", "spheres", "mind", "tactics", "roleplay"],
       properties: {
         paradigm: {
@@ -156,7 +156,7 @@ export const CARD_SCHEMA = {
             type: "object", additionalProperties: false, required: ["sphere", "uses"],
             properties: {
               sphere: { enum: [...SPHERES] },
-              uses: strs("Two to four freeform things they can do with this Sphere at their rating BEYOND their signature tricks, each with its size in brackets, e.g. \"(Area) ...\"; anything aimed at a mage goes through the world"),
+              uses: strs("Two to four freeform things they can do with this Sphere at their rating BEYOND their signature workings, each with its size in brackets, e.g. \"(Area) ...\"; anything aimed at a mage goes through the world"),
             },
           },
         },
@@ -172,11 +172,11 @@ export const CARD_SCHEMA = {
         tactics: {
           type: "object", additionalProperties: false, required: ["opening", "pressure", "hurt", "retreat", "combo", "vsMages", "terrain", "building"],
           properties: {
-            opening: str("Their first round or two, naming tricks, attacks or powers"),
+            opening: str("Their first round or two, naming workings, attacks or powers"),
             pressure: str("How they fight while winning"),
             hurt: str("What changes below half HP"),
             retreat: str("When and how they flee, surrender or bargain; or why they never do"),
-            combo: str("Their signature combination of a trick with an attack or power"),
+            combo: str("Their signature combination of a working with an attack or power"),
             vsMages: str("How they hurt mages through the world"),
             terrain: str("The ground they want to fight on and how they get there"),
             building: str("When they spend turns building a big effect for extra dice, and what it is"),
@@ -214,7 +214,7 @@ export function cardProblems(card: Card, kit: RankKit): string[] {
     if (!Number.isInteger(s.rating) || s.rating < 1 || s.rating > kit.spheres.max) errs.push(`spheres: ${s.sphere} ${s.rating} is outside 1 to ${kit.spheres.max} for a ${kit.rank}`);
   }
   const [tmin, tmax] = kit.tricks;
-  if (card.tricks.length < tmin || card.tricks.length > tmax) errs.push(`tricks: a ${kit.rank} has ${tmin} to ${tmax} tricks, not ${card.tricks.length}`);
+  if (card.tricks.length < tmin || card.tricks.length > tmax) errs.push(`tricks: a ${kit.rank} has ${tmin} to ${tmax} workings, not ${card.tricks.length}`);
   for (const t of card.tricks) {
     const rating = card.spheres.find((s) => s.sphere === t.sphere)?.rating;
     if (!rating) errs.push(`tricks: "${t.name}" uses ${t.sphere}, which is not among their Spheres`);

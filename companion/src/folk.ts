@@ -467,7 +467,7 @@ const RANK_WORD: Partial<Record<Rank, string>> = { villager: "townsfolk", guard:
 
 /**
  * The shared actor of one species at one rank, for background townsfolk: the rank's numbers, one
- * plain attack, no innate powers and no tricks (only the people Claude writes have those). Tokens
+ * plain attack, no innate powers and no workings (only the people Claude writes have those). Tokens
  * are unlinked: each keeps its own name and HP.
  */
 /** The plain sheet of a background townsperson before the culture has a fight book: the rank's numbers and one Strike. */

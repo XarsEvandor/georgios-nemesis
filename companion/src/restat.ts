@@ -40,11 +40,11 @@ export interface PersonChange {
   /** One round of their damage on one target when every attack hits. */
   hit: [number, number];
   offBand?: boolean;
-  /** Tricks that got an intensity: Moderate keeps the old success lines (11, 13, 15, 17); Minor on a rating-1 Sphere. */
+  /** Workings that got an intensity: Moderate keeps the old success lines (11, 13, 15, 17); Minor on a rating-1 Sphere. */
   tricks?: string[];
 }
 
-/** Older tricks get an explicit intensity: Moderate (their success line stays where it was), Minor on a rating-1 Sphere. */
+/** Older workings get an explicit intensity: Moderate (their success line stays where it was), Minor on a rating-1 Sphere. */
 export function withIntensity(rec: NRecord): { record: NRecord; set: string[] } {
   const tricks = rec.dynamic?.tricks as Array<{ name: string; sphere: string; intensity?: string }> | undefined;
   if (!tricks?.some((t) => !t.intensity)) return { record: rec, set: [] };

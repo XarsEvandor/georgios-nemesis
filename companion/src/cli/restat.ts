@@ -66,7 +66,7 @@ for (const c of changes.filter((x) => x.hp[0])) {
 }
 
 const withTricks = changes.filter((c) => c.tricks?.length);
-console.log(`\n## Tricks given an intensity (${withTricks.reduce((k, c) => k + c.tricks!.length, 0)} on ${withTricks.length} people)\n`);
+console.log(`\n## Workings given an intensity (${withTricks.reduce((k, c) => k + c.tricks!.length, 0)} on ${withTricks.length} people)\n`);
 for (const c of withTricks) console.log(`- ${c.name}: ${c.tricks!.join(", ")}`);
 
 // Crews.

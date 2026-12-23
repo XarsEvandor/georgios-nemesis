@@ -63,7 +63,7 @@ export interface StatBlock {
   edges?: StatEdge[];
   /** Old records only: ignored, and written to the sheet as zero. */
   legendary?: { actions: number; resistances: number };
-  /** DC of the saves a trick's hazard allows. */
+  /** DC of the saves a working's hazard allows. */
   trickDc?: number;
   /** Traits with no dice of their own: always on, a reaction or a bonus action (the fight book's). */
   traits?: StatTrait[];
@@ -109,7 +109,7 @@ export interface Trick {
   name: string;
   sphere: string;
   size: string;
-  /** Minor .. Ruinous; older tricks without one count as Moderate. */
+  /** Minor .. Ruinous; older workings without one count as Moderate. */
   intensity?: string;
   text: string;
   vsMages: string;
@@ -223,7 +223,7 @@ export function casterHit(s: Partial<StatBlock> | undefined, rank: string | unde
   }
 }
 
-/** The damage guide line for a trick: its size, its intensity, the caster's DC and hit (decisions.md, 2026-12-22). */
+/** The damage guide line for a working: its size, its intensity, the caster's DC and hit (decisions.md, 2026-12-22). */
 export function trickGuide(size: string, intensity: string | undefined, dc: number | undefined, hit?: number): string {
   const reach = SIZE_REACH[size as keyof typeof SIZE_REACH];
   if (!reach) return "";
@@ -292,7 +292,7 @@ export function dynamicHtml(person: NRecord, spheres: Record<string, number>): s
   const uses = (n.spheres ?? []) as Array<{ sphere: string; uses: string[] }>;
   return [
     `<p>${esc(person.name)} works magic without paradox: ${Object.entries(spheres).map(([k, v]) => `${esc(k)} ${v}`).join(", ")}. Worldview: ${esc(person.dynamic?.worldview ?? "")}</p>`,
-    "<p>Roll a d20 per die: 1 to 4 fails, 5 up to the success line is chaos (the top of the band leans their way), the line or more succeeds. Line = 9 + intensity (Minor 1, Moderate 2, Major 3, Massive 4, Ruinous 5) + 2 x size (Personal 0, Area 1, Environment 2, Cataclysm 3). Each success past the first buys a longer hold, more targets, more harm or more reach. Each repeat of a trick in the same fight raises its line by 2. Spending a turn building adds a die (up to 5 in combat), and the table sees it coming; damage while building calls for a concentration save (DC 10 or half the damage) or the dice are lost. Magic aimed at a mage's body or mind does nothing: it must go through the world.</p>",
+    "<p>Roll a d20 per die: 1 to 4 fails, 5 up to the success line is chaos (the top of the band leans their way), the line or more succeeds. Line = 9 + intensity (Minor 1, Moderate 2, Major 3, Massive 4, Ruinous 5) + 2 x size (Personal 0, Area 1, Environment 2, Cataclysm 3). Each success past the first buys a longer hold, more targets, more harm or more reach. Each repeat of a working in the same fight raises its line by 2. Spending a turn building adds a die (up to 5 in combat), and the table sees it coming; damage while building calls for a concentration save (DC 10 or half the damage) or the dice are lost. Magic aimed at a mage's body or mind does nothing: it must go through the world.</p>",
     p.summary || p.tools || p.signs || p.limits ? `<h3>Paradigm</h3><ul>${li("Belief", p.summary)}${li("Tools", p.tools)}${li("Signs", p.signs)}${li("Limits", p.limits)}</ul>` : "",
     uses.length ? `<h3>What else they can do</h3>${uses.map((u) => `<p><strong>${esc(u.sphere)} ${spheres[u.sphere] ?? ""}</strong></p><ul>${u.uses.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`).join("")}` : "",
   ].join("");
@@ -340,14 +340,14 @@ export function actorData(person: NRecord, o: { world: string; img: string; toke
   const items: unknown[] = [];
   if (s.attacks.length && s.attacksPerRound > 1) {
     const names = s.attacks.map((a) => a.name).join(" or ");
-    items.push(utility(person.id, "multiattack", "Multiattack", `<p>${esc(person.name)} makes ${s.attacksPerRound} attacks (${esc(names)}).${tricks.length ? " One attack can be replaced by a dynamic-magic trick." : ""}</p>`, { type: "action", value: null, override: false }));
+    items.push(utility(person.id, "multiattack", "Multiattack", `<p>${esc(person.name)} makes ${s.attacksPerRound} attacks (${esc(names)}).${tricks.length ? " One attack can be replaced by a dynamic-magic working." : ""}</p>`, { type: "action", value: null, override: false }));
   }
   for (const a of s.attacks) items.push(attackItem(person.id, a));
   for (const p of s.powers) items.push(powerItem(person.id, p));
   for (const t of s.traits ?? []) items.push(traitItem(person.id, t));
   const hit = casterHit(s, person.rank);
   for (const t of tricks) items.push(trickItem(person.id, t, spheres[t.sphere], s.trickDc, hit));
-  // A mage whose magic the GM works live has Spheres and no tricks; the sheet still lists the Spheres.
+  // A mage whose magic the GM works live has Spheres and no workings; the sheet still lists the Spheres.
   if (tricks.length || Object.keys(spheres).length) {
     items.push(utility(person.id, "dynamic", "Dynamic Magic", handHtml(s) + dynamicHtml(person, spheres), { type: "special", value: null, override: false, condition: "" }));
   }
