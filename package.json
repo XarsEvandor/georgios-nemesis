@@ -10,7 +10,8 @@
     "serve": "tsx companion/src/cli/serve.ts",
     "import": "tsx companion/src/cli/import.ts",
     "folk": "tsx companion/src/cli/folk.ts",
-    "restat": "tsx companion/src/cli/restat.ts"
+    "restat": "tsx companion/src/cli/restat.ts",
+    "roles": "tsx companion/src/cli/roles.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

@@ -57,7 +57,7 @@ export function crewHtml(crew, t) {
     `<p class="gn-crew-sum">${esc(t("Crew.Sum", { n: fighters.length, of: members.length, total: num(crew.total), half: num(Math.round(crew.total / 2)) }))}</p>`,
     `<h2>${esc(t("Crew.HowItGoes"))}</h2><ul><li><strong>${esc(t("Crew.Opening"))}:</strong> ${esc(crew.opening)}</li><li><strong>${esc(t("Crew.Turns"))}:</strong> ${esc(crew.turns)}</li><li><strong>${esc(t("Crew.Breaks"))}:</strong> ${esc(crew.breaks)}</li></ul>`,
     standouts.length
-      ? `<h2>${esc(t("Crew.Standouts"))}</h2>${standouts.map((m) => `<h3>${esc(m.name)}, ${esc(m.standout.title)}</h3><p><em>${esc(m.species)}, ${esc(t(`Rank.${m.rank}`))}.</em> ${esc(m.standout.tactic)}</p><p>${esc(statText(m.stat, t))}</p>${kitList(m.stat, t)}`).join("")}`
+      ? `<h2>${esc(t("Crew.Standouts"))}</h2>${standouts.map((m) => `<h3>${esc(m.name)}, ${esc(m.standout.title)}</h3><p><em>${esc([m.species, t(`Rank.${m.rank}`), m.standout.combatRole ? t(`CombatRoles.${m.standout.combatRole}`) : ""].filter(Boolean).join(", "))}.</em> ${esc(m.standout.tactic)}</p><p>${esc(statText(m.stat, t))}</p>${kitList(m.stat, t)}`).join("")}`
       : "",
     `<h2>${esc(t("Crew.Who"))}</h2>`,
     `<table class="gn-crew-table"><thead><tr><th>${esc(t("Crew.Col.Who"))}</th><th>${esc(t("Crew.Col.Stance"))}</th><th>AC</th><th>HP</th><th>${esc(t("Crew.Col.Hit"))}</th><th>${esc(t("Crew.Col.Round"))}</th><th>${esc(t("Crew.Col.Does"))}</th></tr></thead><tbody>${members.map(row).join("")}</tbody></table>`,

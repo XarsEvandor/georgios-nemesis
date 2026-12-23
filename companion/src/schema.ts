@@ -30,6 +30,8 @@ export const SIZES = ["Personal", "Area", "Environment", "Cataclysm"] as const;
 /** How hard a dynamic-magic effect hits, weakest first (worth 1 to 5 on the success line). */
 export const INTENSITIES = ["Minor", "Moderate", "Major", "Massive", "Ruinous"] as const;
 /** The rank ladder. "unranked" is for plot characters outside it (Dracula). */
+/** What someone is in a fight; it leans their numbers a little (rules.ts ROLE_STATS). */
+export const COMBAT_ROLES = ["tank", "damage", "healer"] as const;
 export const RANKS = ["villager", "guard", "soldier", "veteran", "captain", "general", "archmage", "monarch", "unranked"] as const;
 export const PERSON_STATES = ["alive", "scarred", "turned", "missing", "dead", "harvested"] as const;
 export const KINDS = ["persons", "factions", "towns", "armies", "events", "rumors"] as const;
@@ -152,7 +154,7 @@ export const PERSON: Schema = obj({
     }, ["name", "sphere", "size", "text", "vsMages"]), 4),
   }),
   wants: TEXTS, fears: TEXTS, beliefs: TEXTS, facts: { ...TEXTS, description: "what the table has established" },
-  personality: TEXT, combatStyle: TEXT, strength: TEXT, weakness: TEXT, notes: NOTES,
+  personality: TEXT, combatStyle: TEXT, combatRole: { enum: COMBAT_ROLES, description: "their role in a fight, from veteran up: it leans their HP and hits a little" }, strength: TEXT, weakness: TEXT, notes: NOTES,
   /** Where a generated person came from: the rolled seeds and the GM's note. */
   origin: obj({ seeds: { type: "object", additionalProperties: { type: "string", maxLength: 400 } }, note: TEXT, model: { type: "string", maxLength: 80 } }),
   feelings: list(obj({ toward: TEXT, feeling: TEXT }, ["toward", "feeling"])),

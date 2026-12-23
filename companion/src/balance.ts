@@ -11,7 +11,7 @@
 import type { Card } from "./card";
 import type { Ability, Dice, StatAttack, StatBlock, StatEdge, StatPower } from "./actor";
 import { EDGE_RULES } from "./actor";
-import { BLUME_BANDS, HP_BANDS, roundHp } from "./rules";
+import { BLUME_BANDS, HP_BANDS, roleStats, roundHp } from "./rules";
 import type { INTENSITIES, SIZES } from "./schema";
 
 export type Rank = "villager" | "guard" | "soldier" | "veteran" | "captain" | "general" | "archmage" | "monarch";
@@ -94,10 +94,12 @@ export const AREA_SHARE = 0.2;
 /** Damage of an edge that hurts (a trap, a lair feature), as a share of the rank's hit. */
 export const EDGE_SHARE = 0.15;
 
-export function kitFor(rank: Rank): RankKit {
+/** A rank's numbers, leaning towards a role in a fight when they have one. */
+export function kitFor(rank: Rank, role?: string): RankKit {
   const k = KITS[rank];
   if (!k) throw new Error(`no rank "${rank}"`);
-  return { rank, hp: HP_BANDS[rank], blume: BLUME_BANDS[rank], ...k };
+  const lean = roleStats(rank, role), [lo, hi] = HP_BANDS[rank];
+  return { rank, blume: BLUME_BANDS[rank], ...k, hp: [Math.round(lo * lean.hp), Math.round(hi * lean.hp)], damagePerRound: k.damagePerRound * lean.hit, powerDamage: k.powerDamage * lean.hit };
 }
 
 /** The kit in words, for Claude's prompt (limits only; numbers are added after). */

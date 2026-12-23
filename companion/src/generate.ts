@@ -9,6 +9,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { buildStatBlock, kitFor, kitText, TRICK_SHARE } from "./balance";
+import { hasRole } from "./rules";
 import { CARD_SCHEMA, cardProblems, type Card } from "./card";
 import { placeName, roleAt, type Post } from "./cast";
 import type { ClaudeRunner } from "./claude";
@@ -255,7 +256,7 @@ export async function generatePerson(o: {
       ...(home !== undefined ? { home } : {}),
       ...(superior ? { superior: superior.id } : {}),
       ...(req.post ? { post: req.post } : {}),
-      static: buildStatBlock(card, kit, rand),
+      static: buildStatBlock(card, kitFor(req.rank, card.combatRole), rand),
       dynamic: {
         spheres: Object.fromEntries(card.spheres.map((s) => [s.sphere, s.rating])),
         worldview: card.worldview,
@@ -263,7 +264,7 @@ export async function generatePerson(o: {
         ...(card.attacks.length === 0 && card.powers.length === 0 ? { only: true } : {}),
       },
       wants: card.wants, fears: card.fears, beliefs: card.beliefs,
-      personality: card.personality, combatStyle: card.combatStyle, strength: card.strength, weakness: card.weakness,
+      personality: card.personality, combatStyle: card.combatStyle, ...(hasRole(req.rank) && card.combatRole ? { combatRole: card.combatRole } : {}), strength: card.strength, weakness: card.weakness,
       notes: card.notes,
       state: "alive",
       art: { prompt: card.art },
@@ -347,7 +348,8 @@ export async function writeUpPerson(o: { store: NemesisStore; claude: ClaudeRunn
       card.powers = [];
     }
     last = [...cardProblems(card, kit), ...bodyProblems(card, o.folk)];
-    const statics = buildStatBlock(card, kit, rand);
+    if (rec.combatRole) card.combatRole = rec.combatRole;
+    const statics = buildStatBlock(card, kitFor(rank, card.combatRole), rand);
     // What the GM set stays: an HP (the Grand Magus' 20,000) and a note on how they fight.
     if (rec.static?.hp) statics.hp = rec.static.hp;
     const person: NRecord = {
@@ -365,7 +367,7 @@ export async function writeUpPerson(o: { store: NemesisStore; claude: ClaudeRunn
         ...(rec.dynamic?.only || (card.attacks.length === 0 && card.powers.length === 0) ? { only: true } : {}),
       },
       wants: union(rec.wants, card.wants), fears: union(rec.fears, card.fears), beliefs: union(rec.beliefs, card.beliefs),
-      personality: rec.personality ?? card.personality, combatStyle: rec.combatStyle ?? card.combatStyle,
+      personality: rec.personality ?? card.personality, combatStyle: rec.combatStyle ?? card.combatStyle, ...(hasRole(rank) && card.combatRole ? { combatRole: card.combatRole } : {}),
       strength: rec.strength ?? card.strength, weakness: rec.weakness ?? card.weakness,
       notes: card.notes,
       // A new description: rerolls start again from it (the GM's corrections still apply).

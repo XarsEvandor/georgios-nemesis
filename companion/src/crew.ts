@@ -19,7 +19,8 @@ import type { ClaudeRunner } from "./claude";
 import { FIGHT_KINDS, fightActorKey, fightKindOf, fightStatBlock, KIND_RANK, kindHasPower, TRAIT_WHEN, withDc, type FightKind } from "./fight";
 import { folkActorKey, folkStatBlock, pickFolkOf, type FolkCulture } from "./folk";
 import { slug } from "./import";
-import { INTENSITIES, SIZES, SPHERES } from "./schema";
+import { hasRole } from "./rules";
+import { COMBAT_ROLES, INTENSITIES, SIZES, SPHERES } from "./schema";
 import type { NRecord } from "./store";
 import { tokenPath } from "./tokens";
 
@@ -50,6 +51,8 @@ interface Standout {
   ref: string;
   title: string;
   rank: StandoutRank;
+  /** Their role in a fight (tank, damage, healer); it leans their numbers from veteran up. */
+  combatRole?: Card["combatRole"];
   attacks: Card["attacks"];
   power?: Card["powers"][number];
   moves: StatTrait[];
@@ -102,7 +105,7 @@ export interface CrewMember {
   look?: string;
   /** The shared actor of background folk (absent for standouts and written people). */
   actorKey?: string;
-  standout?: { title: string; tactic: string };
+  standout?: { title: string; tactic: string; combatRole?: string };
   stat: StatLine;
 }
 
@@ -167,11 +170,12 @@ export const CREW_SCHEMA = {
       type: "array",
       description: "The few who are more than their kit, or none: a lieutenant, a mini boss, a zealot, a hidden mage. Never a written person",
       items: {
-        type: "object", additionalProperties: false, required: ["ref", "title", "rank", "attacks", "moves", "tactic"],
+        type: "object", additionalProperties: false, required: ["ref", "title", "rank", "combatRole", "attacks", "moves", "tactic"],
         properties: {
           ref: str("The member's ref"),
           title: str("What they are in this fight: mini boss, lieutenant, the zealot, the hidden mage..."),
           rank: { enum: [...STANDOUT_RANKS], description: "How strong they are: a mini boss is usually veteran or captain" },
+          combatRole: { enum: [...COMBAT_ROLES], description: "What they are in this fight: tank (takes the blows), damage (hits hard, falls sooner) or healer (keeps the others going)" },
           attacks: {
             type: "array", description: "One to three attacks",
             items: { type: "object", additionalProperties: false, required: ["name", "kind", "damageType", "text"], properties: { name: str("Short"), kind: { enum: ["melee", "ranged"] }, damageType: { enum: [...DAMAGE_TYPES] }, text: str("One sentence") } },
@@ -339,7 +343,7 @@ export function statLine(s: StatBlock): StatLine {
 
 /** A standout's stat block: their rank's numbers, their own attacks, power and moves. */
 export function standoutStatBlock(s: Standout, species: string): StatBlock {
-  const kit = kitFor(s.rank);
+  const kit = kitFor(s.rank, s.combatRole);
   const card = { species, toughness: "average", resistances: [], attacks: s.attacks, powers: s.power ? [s.power] : [] } as unknown as Card;
   const stat = buildStatBlock(card, kit, () => 0.5);
   stat.traits = s.moves.map((m) => ({ ...m, text: withDc(m.text, kit.dc) }));
@@ -403,7 +407,7 @@ export function buildCrew(i: CrewInput & { world: string; id: string }, a: CrewA
     }
     const actorKey = s || rec ? undefined : i.folk.fight ? fightActorKey(i.culture, base.species, base.kind) : folkActorKey(i.culture, base.species, rank);
     const called = i.folk.fight?.kinds[base.kind]?.called;
-    members.push({ ...base, ...(called ? { called } : {}), rank, stance: m.stance, does: m.does.trim(), stat, ...(actorKey ? { actorKey } : {}), ...(s ? { standout: { title: s.title.trim(), tactic: s.tactic.trim() } } : {}) });
+    members.push({ ...base, ...(called ? { called } : {}), rank, stance: m.stance, does: m.does.trim(), stat, ...(actorKey ? { actorKey } : {}), ...(s ? { standout: { title: s.title.trim(), ...(s.combatRole && hasRole(rank) ? { combatRole: s.combatRole } : {}), tactic: s.tactic.trim() } } : {}) });
   }
   // Fighters in the overview's order: standouts first, then by stance.
   members.sort((x, y) => Number(!!y.standout) - Number(!!x.standout) || STANCES.indexOf(x.stance) - STANCES.indexOf(y.stance));
