@@ -41,6 +41,10 @@ export interface StatBlock {
   hp: number;
   /** Their Blume; empty means the middle of their rank's band. */
   blume?: number;
+  /** One round of their damage on one target, set by hand for people above the ladder; empty means their attacks or their rank's hit. */
+  hit?: number;
+  /** Damage to each creature caught by their area damage in a round, set by hand like `hit`. */
+  area?: number;
   ac: number;
   cr: number;
   size: "tiny" | "sm" | "med" | "lg" | "huge" | "grg";
@@ -209,6 +213,7 @@ export function roundUp2(x: number): number {
 
 /** The caster's hit (one round of damage on one target): from their attacks, else from their rank's kit. */
 export function casterHit(s: Partial<StatBlock> | undefined, rank: string | undefined): number | undefined {
+  if (s?.hit) return s.hit;
   const a = s?.attacks?.[0];
   if (a && s?.attacksPerRound) return average(a.dice) * s.attacksPerRound;
   try {
@@ -293,6 +298,15 @@ export function dynamicHtml(person: NRecord, spheres: Record<string, number>): s
   ].join("");
 }
 
+/** What their magic deals, for a GM who works it live: the hand-set hit and area damage, and each intensity's share of the hit. */
+export function handHtml(s: Partial<StatBlock> | undefined): string {
+  const hit = s?.hit;
+  if (!hit) return "";
+  const n = (x: number) => roundUp2(x).toLocaleString("en");
+  const shares = Object.entries(TRICK_SHARE).map(([k, v]) => `${k} ${n(hit * v)}`).join(", ");
+  return `<p><strong>GM, damage a round:</strong> ${n(hit)} on one target${s?.area ? `, and ${n(s.area)} to each creature in an area` : ""}. A working that catches several deals each of them, by intensity: ${shares}; save for half. Massive and Ruinous only through a build-up the table can see.</p>`;
+}
+
 /** Their Blume, for the GM (an NPC sheet is the GM's): Prime 5 yields and Silfur's window read it. */
 export const blumeHtml = (blume: number | undefined) => (blume === undefined ? "" : `<p><em>GM: Blume ${blume} (every 100 doubles HP and damage).</em></p>`);
 
@@ -335,7 +349,7 @@ export function actorData(person: NRecord, o: { world: string; img: string; toke
   for (const t of tricks) items.push(trickItem(person.id, t, spheres[t.sphere], s.trickDc, hit));
   // A mage whose magic the GM works live has Spheres and no tricks; the sheet still lists the Spheres.
   if (tricks.length || Object.keys(spheres).length) {
-    items.push(utility(person.id, "dynamic", "Dynamic Magic", dynamicHtml(person, spheres), { type: "special", value: null, override: false, condition: "" }));
+    items.push(utility(person.id, "dynamic", "Dynamic Magic", handHtml(s) + dynamicHtml(person, spheres), { type: "special", value: null, override: false, condition: "" }));
   }
   for (const e of s.edges ?? []) items.push(edgeItem(person.id, e));
   const ab = (k: string) => ({ value: s.scores[k as Ability], proficient: s.saves.includes(k as Ability) ? 1 : 0, max: null, bonuses: { check: "", save: "" } });

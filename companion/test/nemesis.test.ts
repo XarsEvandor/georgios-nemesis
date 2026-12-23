@@ -99,6 +99,13 @@ describe("world rules", () => {
     const a = actorData({ id: "m", name: "M", rank: "unranked", static: s, dynamic: { spheres: { Time: 5, Forces: 5 }, tricks: [], worldview: "w" } } as never, { world: "w", img: "i.png", token: "t.webp" }) as any;
     const dyn = a.items.find((i: any) => i.name === "Dynamic Magic");
     expect(dyn?.system.description.value).toContain("Time 5, Forces 5");
+    expect(dyn?.system.description.value).not.toContain("GM, damage a round");
+    // Someone built by hand above the ladder carries their own hit and area damage; the sheet lists what each intensity deals.
+    const b = actorData({ id: "m", name: "M", rank: "unranked", static: { ...s, hit: 9100, area: 1200 }, dynamic: { spheres: { Time: 5 }, tricks: [] } } as never, { world: "w", img: "i.png", token: "t.webp" }) as any;
+    const text = b.items.find((i: any) => i.name === "Dynamic Magic").system.description.value;
+    expect(text).toContain("9,100 on one target, and 1,200 to each creature");
+    expect(text).toContain("Ruinous 7,300");
+    expect(casterHit({ hit: 9100 }, "unranked")).toBe(9100);
   });
 
   it("scales damage with the ladder: the success line, the intensity cap, trick and power damage, Blume (GM, 2026-12-22)", () => {

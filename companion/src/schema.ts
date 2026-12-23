@@ -95,6 +95,8 @@ const SCORE: Schema = { type: "integer", minimum: 1, maximum: 40 };
 const STATIC: Schema = obj({
   hp: { type: "integer", minimum: 1 },
   blume: { type: "integer", minimum: 0, maximum: 5000, description: "Their Blume (every 100 doubles HP and damage); empty means the middle of their rank's band" },
+  hit: { type: "integer", minimum: 0, description: "One round of their damage on one target, set by the GM for people above the ladder" },
+  area: { type: "integer", minimum: 0, description: "Damage to each creature caught by their area damage in a round, set by the GM" },
   ac: { type: "integer", minimum: 5, maximum: 40 },
   cr: { type: "integer", minimum: 0, maximum: 30 },
   size: { enum: ["tiny", "sm", "med", "lg", "huge", "grg"] },
