@@ -81,14 +81,14 @@ describe("world rules", () => {
     expect(HP_BANDS.villager).toEqual([10, 40]);
     expect(HP_BANDS.guard).toEqual([120, 200]);
     expect(HP_BANDS.soldier).toEqual([220, 460]);
-    expect(HP_BANDS.archmage).toEqual([48_000, 80_000]);
-    // The GM's targets: rounds to fall to the party's round at 240 Blume (2,000 x5.3, 3,000 x5.3 from general up).
+    expect(HP_BANDS.archmage).toEqual([42_000, 70_000]);
+    // The GM's targets: rounds to fall to the party's round at 240 Blume (2,000 x5.3 day to day).
     const rounds = (rank: "veteran" | "captain" | "general" | "archmage" | "monarch", base: number) => (HP_BANDS[rank][0] + HP_BANDS[rank][1]) / 2 / (base * 2 ** 2.4);
     expect(rounds("veteran", 2_000)).toBeCloseTo(0.3, 1);
     expect(rounds("captain", 2_000)).toBeCloseTo(1, 0);
-    expect(Math.abs(rounds("general", 3_000) - 2.5)).toBeLessThan(0.2);
-    expect(Math.abs(rounds("archmage", 3_000) - 4)).toBeLessThan(0.2);
-    expect(Math.abs(rounds("monarch", 3_000) - 5)).toBeLessThan(0.2);
+    // From general up: the HP that takes 2.5, 4 and 5 rounds when the fight is played out (magic-math/ranks.py, 2026-12-24).
+    const middle = (rank: "general" | "archmage" | "monarch") => (HP_BANDS[rank][0] + HP_BANDS[rank][1]) / 2;
+    expect([middle("general"), middle("archmage"), middle("monarch")]).toEqual([32_000, 56_000, 74_000]);
     expect(personRules({ rank: "villager", static: { hp: 25 } })).toEqual([]);
     expect(personRules({ rank: "villager", static: { hp: 45 } })[0]).toMatch(/a villager has 10 to 40 HP, not 45/);
     expect(personRules({ rank: "captain", static: { hp: 16_500, offBand: "GM: the muscle of the host, tougher than his general" } })).toEqual([]);

@@ -1,9 +1,9 @@
 /**
- * Move a world's records onto the ladder of 2026-12-23:  npm run restat -- --world ogeia-1183 [--rank <id>=<rank> ...] [--hp <id>=<number> ...] [--write]
+ * Move a world's records onto the ladder of 2026-12-24:  npm run restat -- --world ogeia-1183 [--rank <id>=<rank> ...] [--hp <id>=<number> ...] [--write]
  * People keep their place inside their rank's HP band and take the new kit's damage; kept crews get
  * their numbers again from today's tables; seeds are moved the same way so a re-import agrees.
  * Without --write it only prints what would change (a table per kind). With --write it first copies
- * persons.json, crews.json and each changed seed to *.before-party-damage-2026-12-23.
+ * persons.json, crews.json and each changed seed to *.before-no-roles-2026-12-24.
  *   --rank vinnet=guard   moves a person to another rank first (repeatable).
  *   --hp arrow=48000      gives a person the GM's own HP instead (repeatable).
  * Env: NEMESIS_DATA.

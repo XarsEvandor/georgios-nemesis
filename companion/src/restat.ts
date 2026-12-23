@@ -1,5 +1,5 @@
 /**
- * Moves records onto a new ladder (GM, 2026-12-23: HP that fits what the party really deals; DND/Content/
+ * Moves records onto a new ladder (GM, 2026-12-24: no roles, no doubled tank HP, fights of the planned length; DND/Content/
  * magic-math/decisions.md): a person keeps
  * their place inside their rank's HP band (a frail one stays frail), and their damage comes from the
  * new kit. To-hit, AC and DCs stay unless the person changes rank. Names, texts and everything the
@@ -12,18 +12,18 @@ import type { StatBlock } from "./actor";
 import type { NRecord } from "./store";
 
 /** The ladder this move brings, in the names of the copies it leaves behind. */
-export const LADDER = "party-damage-2026-12-23";
+export const LADDER = "no-roles-2026-12-24";
 
-/** The bands of 2026-12-22, to read where a person sat in theirs. */
+/** The bands of 2026-12-23, to read where a person sat in theirs. */
 export const OLD_HP_BANDS: Record<string, [number, number]> = {
   villager: [10, 40],
   guard: [120, 200],
   soldier: [220, 460],
-  veteran: [840, 1_400],
-  captain: [2_800, 4_400],
-  general: [7_000, 11_000],
-  archmage: [11_000, 18_000],
-  monarch: [14_000, 22_000],
+  veteran: [2_500, 4_100],
+  captain: [8_600, 14_000],
+  general: [32_000, 50_000],
+  archmage: [48_000, 80_000],
+  monarch: [63_000, 98_000],
 };
 
 /** New HP: the same place in the new band as in the old one; off-band HP (the GM's own) scales with the band's middle. */

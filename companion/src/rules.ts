@@ -7,8 +7,9 @@
  * soldiers are Ogeia's people and keep fixed numbers: villagers at most 40 HP. From veteran up a rank is
  * placed against the party (240 bound Blume at the start, x5.3): a veteran falls in a third of a party
  * round, a captain in one, a general in 2.5, an archmage in 4, a monarch in 5. The party's round is the GM's
- * measure of 2026-12-23 (55% of everyone's best round: 2,000 x5.3, and 3,000 x5.3 in a boss fight, so from
- * general up), which put HP from veteran up three to four and a half times higher. Species move a creature
+ * measure of 2026-12-23 (55% of everyone's best round; 2,000 x5.3 day to day). From general up the bands come from
+ * fights played out with the tanks' own mitigation and everyone's HP simply x5.3, no doubled tanks (2026-12-24,
+ * DND/Content/magic-math/ranks.py). Species move a creature
  * up or down inside its band. Everything above monarch the GM builds by hand ("unranked").
  */
 
@@ -23,9 +24,9 @@ export const HP_BANDS: Record<Exclude<Rank, "unranked">, [number, number]> = {
   soldier: [220, 460],
   veteran: [2_500, 4_100],
   captain: [8_600, 14_000],
-  general: [32_000, 50_000],
-  archmage: [48_000, 80_000],
-  monarch: [63_000, 98_000],
+  general: [25_000, 39_000],
+  archmage: [42_000, 70_000],
+  monarch: [58_000, 90_000],
 };
 
 /** HP as it is written on a sheet: tens, and hundreds from ten thousand up. */
