@@ -48,11 +48,11 @@ describe("restat: records onto the ladder of 2026-12-23", () => {
 describe("roles in a fight (GM, 2026-12-24)", () => {
   const captain = () => ({ id: "c", name: "C", rank: "captain", state: "alive", static: { hp: 11_300, ac: 22, cr: 17, attacksPerRound: 3, attacks: [{ ...attack, toHit: 19 }], powers: [] } });
 
-  it("leans the rank's numbers a little, and as dangerous as before", () => {
+  it("doubles one thing around the rank's average, and stays about as dangerous", () => {
     const [t, d, h, k] = [kitFor("captain", "tank"), kitFor("captain", "damage"), kitFor("captain", "healer"), kitFor("captain")];
-    expect([t.hp, t.damagePerRound, d.hp, d.damagePerRound]).toEqual([[10_750, 17_500], 392, [6_880, 11_200], 612.5]);
-    expect([h.hp, h.damagePerRound, t.ac, t.toHit, t.dc]).toEqual([k.hp, 392, k.ac, k.toHit, k.dc]);
-    for (const x of [t, d]) expect(x.hp[1] * x.damagePerRound).toBeCloseTo(k.hp[1] * k.damagePerRound);
+    expect([t.hp, Math.round(t.damagePerRound), d.hp, Math.round(d.damagePerRound)]).toEqual([[12_040, 19_600], 343, [6_020, 9_800], 686]);
+    expect([h.hp, Math.round(h.damagePerRound), t.ac, t.toHit, t.dc]).toEqual([d.hp, 343, k.ac, k.toHit, k.dc]);
+    for (const x of [t, d]) expect((x.hp[1] * x.damagePerRound) / (k.hp[1] * k.damagePerRound)).toBeCloseTo(0.98);
   });
 
   it("starts at veteran: the people of Ogeia and unranked people keep their numbers", () => {
@@ -63,13 +63,13 @@ describe("roles in a fight (GM, 2026-12-24)", () => {
 
   it("gives, changes and repeats a role without drifting, and fits the band check", () => {
     const tank = giveRole(captain(), "tank");
-    expect([tank.record.combatRole, tank.record.static.hp, tank.record.static.ac]).toEqual(["tank", 14_100, 22]);
-    expect(tank.change!.hit[1]).toBeGreaterThan(385);
-    expect(tank.change!.hit[1]).toBeLessThan(400);
+    expect([tank.record.combatRole, tank.record.static.hp, tank.record.static.ac]).toEqual(["tank", 15_800, 22]);
+    expect(tank.change!.hit[1]).toBeGreaterThan(335);
+    expect(tank.change!.hit[1]).toBeLessThan(351);
     expect(giveRole(tank.record, "tank").change).toBeUndefined();
-    expect(giveRole(tank.record, "damage").record.static.hp).toBe(9_020);
+    expect(giveRole(tank.record, "damage").record.static.hp).toBe(7_900);
     expect(personRules({ ...giveRole({ ...captain(), static: { ...captain().static, hp: 14_000 } }, "tank").record, dynamic: undefined })).toEqual([]);
-    expect(personRules({ rank: "captain", static: { hp: 17_000 } })[0]).toMatch(/a captain has/);
+    expect(personRules({ rank: "captain", static: { hp: 19_000 } })[0]).toMatch(/a captain has/);
   });
 
   it("keeps the HP the GM set by hand", () => {
@@ -79,7 +79,7 @@ describe("roles in a fight (GM, 2026-12-24)", () => {
 
   it("keeps a person's place in the band when a later ladder moves them", () => {
     const plain = restatPerson({ ...captain(), static: { ...captain().static, hp: 3_600 } }).record.static.hp;
-    const tank = restatPerson({ ...captain(), combatRole: "tank", static: { ...captain().static, hp: 4_500 } }).record.static.hp;
-    expect(tank).toBe(Math.round((plain * 1.25) / 100) * 100);
+    const tank = restatPerson({ ...captain(), combatRole: "tank", static: { ...captain().static, hp: 5_040 } }).record.static.hp;
+    expect(tank).toBe(Math.round((plain * 1.4) / 100) * 100);
   });
 });
