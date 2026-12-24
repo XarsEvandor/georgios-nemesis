@@ -94,7 +94,7 @@ Rules you never break:
 - Invent nothing about the wider world (no new realms, wars, gods or history). Use only the faction, town and people you are given; the person's own life is yours to write.
 - Names fit the culture of the faction and the names around them; never modern, never a famous name.
 - The art prompt is for an image model: one concrete paragraph, no names, no text, never a human unless the species is human.
-- The notes are for the GM to run this person at the table without preparing: short, concrete and specific to them. Tactics name their real workings, attacks and powers. They have no paradox: what limits their magic is the success line, the +2 for repeating a working, their paradigm, and that building a big effect over extra turns is visible and can be interrupted. Freeform Sphere uses stay within their rating and paradigm, and anything aimed at a mage goes through the world. Lines are in their own voice.
+- The notes are for the GM to run this person at the table without preparing: short, concrete and specific to them. Tactics name their real workings, attacks and powers. They have no paradox: what limits their magic is the success line, their paradigm, and that building a big effect over extra turns is visible and can be interrupted. Freeform Sphere uses stay within their rating and paradigm, and anything aimed at a mage goes through the world. Lines are in their own voice.
 
 Answer only with the structured output.`;
 

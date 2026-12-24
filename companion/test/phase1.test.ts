@@ -388,7 +388,8 @@ describe("GM notes", () => {
     expect(s.get("persons", person.id)!.notes.tactics.combo).toBe("Chain Tide drags a target into Gore range");
     const actor = actorData(person, { world: "testland", img: "x", token: "x" });
     const dyn = (actor.items as any[]).find((i) => i.name === "Dynamic Magic").system.description.value;
-    for (const bit of ["<h3>Paradigm</h3>", "Iron keeps the shape it was given", "<strong>Matter 3</strong>", "(Area) Weld a gate shut", "raises its line by 2"]) expect(dyn).toContain(bit);
+    for (const bit of ["<h3>Paradigm</h3>", "Iron keeps the shape it was given", "<strong>Matter 3</strong>", "(Area) Weld a gate shut"]) expect(dyn).toContain(bit);
+    expect(dyn).not.toMatch(/repeat/i); // the GM dropped the repetition rule (2026-12-24)
     const bio = actor.system.details.biography.value;
     for (const bit of ["<h3>How they fight</h3>", "<strong>Opening:</strong> Chain Tide on the gangplank, then Gore", "<strong>Below half:</strong>", "<em>\"Enough. Spare my dockers.\"</em>"]) expect(bio).toContain(bit);
     const t = (key: string) => key;
