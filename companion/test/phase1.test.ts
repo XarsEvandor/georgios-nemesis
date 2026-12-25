@@ -9,6 +9,7 @@ import { cardProblems, type Card } from "../src/card";
 import type { ClaudeRunner, StructuredRequest } from "../src/claude";
 import { buildPrompt, generatePerson, rng, rollTables } from "../src/generate";
 import { PortraitQueue } from "../src/portraits";
+import { workingDice } from "../src/rules";
 import { nextNotes, REVISE_SYSTEM, revisePrompt } from "../src/reroll";
 import { NemesisServer } from "../src/server";
 import { NemesisStore } from "../src/store";
@@ -94,7 +95,7 @@ describe("balance", () => {
     expect(s.powers[0]).toMatchObject({ name: "Bellow", dc: kit.dc, save: "wis", recharge: kit.recharge });
     expect(s.legendary).toBeUndefined();
     expect(s.edges).toEqual([{ name: "Harbour Bell", kind: "lair", text: card().edges![0]!.text, counter: card().edges![0]!.counter, source: { name: "the watch-tower bell", ...kit.edgeSource }, save: "dex", dc: kit.dc, dice: diceFor(kit.damagePerRound * EDGE_SHARE, 10), damageType: "bludgeoning" }]);
-    expect(s.scores).toEqual({ str: 22, con: 20, wis: 15, cha: 13, dex: 13, int: 11 });
+    expect(s.scores).toEqual({ str: 34, con: 20, wis: 15, cha: 13, dex: 13, int: 8 }); // a peak and a hole, like the players
     expect(s.saves).toEqual(["str", "con", "wis"]);
   });
 
@@ -109,6 +110,21 @@ describe("balance", () => {
     const archer = buildStatBlock(card({ abilities: [], attacks: [{ name: "Bow", kind: "ranged", damageType: "piercing", text: "x" }] }), kit, rng(1));
     expect(archer.scores.dex).toBe(18);
     expect(archer.saves).toEqual(["dex", "con"]);
+  });
+
+  it("gives everyone from veteran up a peak and a hole, and leaves their to-hit, AC and DCs alone (GM, 2026-12-25)", () => {
+    const ends = (r: Parameters<typeof kitFor>[0]) => { const k = kitFor(r); return [k.scores[0], k.scores[5]]; };
+    expect((["villager", "guard", "soldier", "veteran", "captain", "general", "archmage", "monarch"] as const).map(ends)).toEqual([[16, 8], [17, 8], [18, 9], [28, 8], [34, 8], [36, 8], [38, 8], [40, 8]]);
+    // Constitution may be the hole of someone strong; ordinary people never dump it.
+    const judge = buildStatBlock(card({ abilities: ["cha", "wis", "int", "str", "dex", "con"] }), kitFor("captain"), rng(1));
+    expect(judge.scores).toEqual({ cha: 34, wis: 20, int: 15, str: 13, dex: 13, con: 8 });
+    expect(judge.saves).toEqual(["cha", "wis", "int"]);
+    expect([kitFor("captain").toHit, kitFor("captain").ac, kitFor("captain").dc]).toEqual([19, 22, 25]);
+  });
+
+  it("rolls the dice a player has at the same level of training (GM, 2026-12-25)", () => {
+    expect([1, 2, 3, 4, 5].map(workingDice)).toEqual([1, 1, 2, 3, 5]);
+    expect([undefined, 0, 9].map(workingDice)).toEqual([1, 1, 5]);
   });
 });
 
@@ -181,7 +197,7 @@ describe("generator", () => {
     const bellow = Object.values((actor.items as any[])[3].system.activities)[0] as any;
     expect([bellow.save.ability, bellow.save.dc.formula, bellow.target.template.type]).toEqual([["wis"], String(kitFor("captain").dc), "cone"]);
     const trick = Object.values((actor.items as any[])[4].system.activities)[0] as any;
-    expect(trick.roll.formula).toBe("1d20");
+    expect(trick.roll.formula).toBe("2d20"); // Matter 3
     expect((actor.items as any[])[4].system.description.value).toContain("succeeds on 13+");
     expect((actor.items as any[])[4].system.description.value).toContain(`each creature caught takes 74 damage (15% of the caster's hit); DC ${kit.dc} save`);
     expect((actor.items as any[])[5].system.description.value).toContain("Personal: changes the caster");

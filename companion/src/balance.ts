@@ -44,7 +44,10 @@ export interface RankKit {
   edgeSource: { hp: number; ac: number };
   /** Number of proficient saving throws and the size of the bonus they get. */
   saves: { count: number; bonus: number };
-  /** Six ability scores, strongest first; the card's ability order says which ability gets which. */
+  /**
+   * Six ability scores, strongest first; the card's ability order says which ability gets which. From veteran up they have
+   * a shape like the players' (GM, 2026-12-25): one exaggerated peak and one real hole, so the table can look for the weak spot.
+   */
   scores: [number, number, number, number, number, number];
   spheres: { count: [number, number]; max: number };
   tricks: [number, number];
@@ -65,11 +68,11 @@ export const KITS: Record<Rank, Omit<RankKit, "rank" | "hp" | "blume">> = {
   villager: { cr: 5, ac: 15, toHit: 10, attacksPerRound: 1, damagePerRound: 5, dc: 16, powers: 0, powerDamage: 0, recharge: 6, edges: [0, 0], edgeSource: { hp: 0, ac: 0 }, saves: { count: 1, bonus: 6 }, scores: [16, 14, 12, 10, 10, 8], spheres: { count: [1, 1], max: 2 }, tricks: [1, 1], mayBeDynamicOnly: false },
   guard: { cr: 4, ac: 16, toHit: 11, attacksPerRound: 2, damagePerRound: 40, dc: 17, powers: 1, powerDamage: 40, recharge: 6, edges: [0, 0], edgeSource: { hp: 0, ac: 0 }, saves: { count: 1, bonus: 7 }, scores: [17, 15, 12, 10, 10, 8], spheres: { count: [1, 1], max: 2 }, tricks: [1, 1], mayBeDynamicOnly: false },
   soldier: { cr: 9, ac: 18, toHit: 13, attacksPerRound: 2, damagePerRound: 88, dc: 19, powers: 1, powerDamage: 88, recharge: 6, edges: [0, 0], edgeSource: { hp: 0, ac: 0 }, saves: { count: 2, bonus: 8 }, scores: [18, 16, 13, 11, 11, 9], spheres: { count: [1, 2], max: 2 }, tricks: [2, 2], mayBeDynamicOnly: false },
-  veteran: { cr: 13, ac: 20, toHit: 16, attacksPerRound: 2, damagePerRound: 250, dc: 22, powers: 1, powerDamage: 250, recharge: 5, edges: [0, 1], edgeSource: { hp: 1300, ac: 15 }, saves: { count: 2, bonus: 10 }, scores: [20, 18, 14, 12, 12, 10], spheres: { count: [2, 2], max: 3 }, tricks: [3, 3], mayBeDynamicOnly: false },
-  captain: { cr: 17, ac: 22, toHit: 19, attacksPerRound: 3, damagePerRound: 490, dc: 25, powers: 2, powerDamage: 490, recharge: 5, edges: [1, 1], edgeSource: { hp: 2000, ac: 17 }, saves: { count: 3, bonus: 12 }, scores: [22, 20, 15, 13, 13, 11], spheres: { count: [2, 3], max: 3 }, tricks: [3, 4], mayBeDynamicOnly: false },
-  general: { cr: 22, ac: 24, toHit: 22, attacksPerRound: 3, damagePerRound: 740, dc: 28, powers: 2, powerDamage: 740, recharge: 5, edges: [2, 2], edgeSource: { hp: 5000, ac: 19 }, saves: { count: 4, bonus: 14 }, scores: [26, 22, 16, 14, 14, 12], spheres: { count: [3, 3], max: 4 }, tricks: [3, 4], mayBeDynamicOnly: false },
-  archmage: { cr: 26, ac: 22, toHit: 20, attacksPerRound: 2, damagePerRound: 860, dc: 30, powers: 2, powerDamage: 860, recharge: 5, edges: [2, 3], edgeSource: { hp: 7200, ac: 18 }, saves: { count: 4, bonus: 16 }, scores: [28, 22, 16, 14, 14, 12], spheres: { count: [3, 4], max: 5 }, tricks: [4, 4], mayBeDynamicOnly: true },
-  monarch: { cr: 26, ac: 25, toHit: 22, attacksPerRound: 3, damagePerRound: 1100, dc: 28, powers: 2, powerDamage: 1100, recharge: 5, edges: [2, 3], edgeSource: { hp: 7200, ac: 20 }, saves: { count: 4, bonus: 15 }, scores: [26, 24, 18, 16, 16, 14], spheres: { count: [2, 3], max: 4 }, tricks: [3, 4], mayBeDynamicOnly: false },
+  veteran: { cr: 13, ac: 20, toHit: 16, attacksPerRound: 2, damagePerRound: 250, dc: 22, powers: 1, powerDamage: 250, recharge: 5, edges: [0, 1], edgeSource: { hp: 1300, ac: 15 }, saves: { count: 2, bonus: 10 }, scores: [28, 18, 14, 12, 12, 8], spheres: { count: [2, 2], max: 3 }, tricks: [3, 3], mayBeDynamicOnly: false },
+  captain: { cr: 17, ac: 22, toHit: 19, attacksPerRound: 3, damagePerRound: 490, dc: 25, powers: 2, powerDamage: 490, recharge: 5, edges: [1, 1], edgeSource: { hp: 2000, ac: 17 }, saves: { count: 3, bonus: 12 }, scores: [34, 20, 15, 13, 13, 8], spheres: { count: [2, 3], max: 3 }, tricks: [3, 4], mayBeDynamicOnly: false },
+  general: { cr: 22, ac: 24, toHit: 22, attacksPerRound: 3, damagePerRound: 740, dc: 28, powers: 2, powerDamage: 740, recharge: 5, edges: [2, 2], edgeSource: { hp: 5000, ac: 19 }, saves: { count: 4, bonus: 14 }, scores: [36, 22, 16, 14, 14, 8], spheres: { count: [3, 3], max: 4 }, tricks: [3, 4], mayBeDynamicOnly: false },
+  archmage: { cr: 26, ac: 22, toHit: 20, attacksPerRound: 2, damagePerRound: 860, dc: 30, powers: 2, powerDamage: 860, recharge: 5, edges: [2, 3], edgeSource: { hp: 7200, ac: 18 }, saves: { count: 4, bonus: 16 }, scores: [38, 22, 16, 14, 14, 8], spheres: { count: [3, 4], max: 5 }, tricks: [4, 4], mayBeDynamicOnly: true },
+  monarch: { cr: 26, ac: 25, toHit: 22, attacksPerRound: 3, damagePerRound: 1100, dc: 28, powers: 2, powerDamage: 1100, recharge: 5, edges: [2, 3], edgeSource: { hp: 7200, ac: 20 }, saves: { count: 4, bonus: 15 }, scores: [40, 24, 18, 16, 16, 8], spheres: { count: [2, 3], max: 4 }, tricks: [3, 4], mayBeDynamicOnly: false },
 };
 
 /**
@@ -173,8 +176,10 @@ export function buildStatBlock(card: Card, kit: RankKit, rand: () => number): St
   // The kit's six scores land in the card's ability order; the proficient saves are the first of them.
   const order = abilityOrder(card);
   const scores = Object.fromEntries(order.map((a, i) => [a, kit.scores[i]])) as Record<Ability, number>;
-  // Everyone who lives through Ogeia is tough: Constitution is never a dump stat.
-  scores.con = Math.max(scores.con, kit.scores[1]);
+  // Everyone who lives through Ogeia is tough, so Constitution isn't a dump stat by chance. From veteran up it can be the
+  // one real hole, when the card puts it last.
+  const shaped = kit.scores[5] < kit.scores[4] - 3;
+  if (!(shaped && order[5] === "con")) scores.con = Math.max(scores.con, kit.scores[1]);
   const saves = order.slice(0, kit.saves.count);
   const perAttack = kit.damagePerRound / Math.max(1, kit.attacksPerRound);
   const attacks: StatAttack[] = card.attacks.map((a) => ({

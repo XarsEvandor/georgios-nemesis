@@ -61,6 +61,9 @@ export function successLine(size: string, intensity: string | undefined): number
   return 9 + intensityValue(intensity) + 2 * Math.max(0, SIZES.indexOf(size as (typeof SIZES)[number]));
 }
 
+/** Dice an enemy rolls for a working, by their Sphere's level: what a player has at the step that opens that level's strongest working (GM, 2026-12-25: whatever players get, the enemies get). */
+export const workingDice = (rating: number | undefined): number => [1, 1, 2, 3, 5][Math.min(5, Math.max(1, Math.trunc(rating ?? 1))) - 1]!;
+
 /** The largest effect a Sphere rating reaches: 1-2 Personal, 3 Area, 4 Environment, 5 Cataclysm. */
 export function sizeCap(rating: number): (typeof SIZES)[number] {
   return rating >= 5 ? "Cataclysm" : rating === 4 ? "Environment" : rating === 3 ? "Area" : "Personal";

@@ -5,7 +5,7 @@
  */
 
 import { kitFor, SIZE_REACH, TRICK_SHARE, type Rank } from "./balance";
-import { rankBlume, successLine } from "./rules";
+import { rankBlume, successLine, workingDice } from "./rules";
 import type { NRecord } from "./store";
 
 export type Ability = "str" | "dex" | "con" | "int" | "wis" | "cha";
@@ -237,8 +237,8 @@ function trickItem(personId: string, t: Trick, rating: number | undefined, dc: n
   const id = fid(`${personId}:trick:${t.name}`);
   const intensity = t.intensity ?? "Moderate";
   const line = successLine(t.size, intensity);
-  const act = { ...activityBase(fid(`${id}:u`), "utility"), roll: { prompt: false, visible: true, name: "Dynamic magic", formula: "1d20" } };
-  const html = `<p>${esc(t.text)}</p><p><strong>${esc(t.sphere)}${rating ? ` ${rating}` : ""}, ${esc(intensity)} ${esc(t.size)}: succeeds on ${line}+.</strong> 1 to 4 fails, 5 up to the line is chaos.</p><p><strong>Against a mage:</strong> ${esc(t.vsMages)} Direct magic on a mage's body or mind does nothing.</p><p><em>${esc(trickGuide(t.size, intensity, dc, hit))}</em></p>`;
+  const act = { ...activityBase(fid(`${id}:u`), "utility"), roll: { prompt: false, visible: true, name: "Dynamic magic", formula: `${workingDice(rating)}d20` } };
+  const html = `<p>${esc(t.text)}</p><p><strong>${esc(t.sphere)}${rating ? ` ${rating}` : ""}, ${esc(intensity)} ${esc(t.size)}: succeeds on ${line}+.</strong> ${workingDice(rating) > 1 ? `Rolls ${workingDice(rating)} dice: one at ${line} or more is enough. ` : ""}1 to 4 fails, 5 up to the line is chaos.</p><p><strong>Against a mage:</strong> ${esc(t.vsMages)} Direct magic on a mage's body or mind does nothing.</p><p><em>${esc(trickGuide(t.size, intensity, dc, hit))}</em></p>`;
   return feat(`${personId}:trick:${t.name}`, `${t.name} (${t.sphere} ${intensity} ${t.size})`, html, { [act._id]: act });
 }
 
@@ -291,7 +291,7 @@ export function dynamicHtml(person: NRecord, spheres: Record<string, number>): s
   const p = n.paradigm ?? {};
   const uses = (n.spheres ?? []) as Array<{ sphere: string; uses: string[] }>;
   return [
-    `<p>${esc(person.name)} works magic without paradox: ${Object.entries(spheres).map(([k, v]) => `${esc(k)} ${v}`).join(", ")}. Worldview: ${esc(person.dynamic?.worldview ?? "")}</p>`,
+    `<p>${esc(person.name)} works magic without paradox: ${Object.entries(spheres).map(([k, v]) => `${esc(k)} ${v} (${workingDice(v)} ${workingDice(v) > 1 ? "dice" : "die"})`).join(", ")}. Worldview: ${esc(person.dynamic?.worldview ?? "")}</p>`,
     "<p>Roll a d20 per die: 1 to 4 fails, 5 up to the success line is chaos (the top of the band leans their way), the line or more succeeds. Line = 9 + intensity (Minor 1, Moderate 2, Major 3, Massive 4, Ruinous 5) + 2 x size (Personal 0, Area 1, Environment 2, Cataclysm 3). Each success past the first makes one thing better, whatever fits the scene. Each turn spent building adds a die, and the table sees it coming; if something breaks their focus, it is gone. Magic aimed at a mage's body or mind does nothing: it must go through the world.</p>",
     p.summary || p.tools || p.signs || p.limits ? `<h3>Paradigm</h3><ul>${li("Belief", p.summary)}${li("Tools", p.tools)}${li("Signs", p.signs)}${li("Limits", p.limits)}</ul>` : "",
     uses.length ? `<h3>What else they can do</h3>${uses.map((u) => `<p><strong>${esc(u.sphere)} ${spheres[u.sphere] ?? ""}</strong></p><ul>${u.uses.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`).join("")}` : "",

@@ -77,7 +77,7 @@ export const CARD_SCHEMA = {
     beliefs: strs("One to three things they hold true, including about the Lord"),
     worldview: str("How they believe their magic works (their paradigm), one sentence; every working must fit it"),
     toughness: { enum: ["frail", "average", "hardy"], description: "How tough their kind is within their rank: a troll is hardy, a goblin frail" },
-    abilities: { type: "array", items: { enum: [...SAVES] }, maxItems: 6, description: "Their six abilities (str, dex, con, int, wis, cha) from strongest to weakest, each once. Fit the person: a brute leads with str, an archer or a sneak with dex, a scholar or an artificer with int, a priest or a tracker with wis, a courtier or a demagogue with cha. A caster who fights without weapons never leads with str" },
+    abilities: { type: "array", items: { enum: [...SAVES] }, maxItems: 6, description: "Their six abilities (str, dex, con, int, wis, cha) from strongest to weakest, each once. The first is their extraordinary gift and the last is a real weak spot the players can notice and use, so make it show in how they look, move or fight. Fit the person: a brute leads with str, an archer or a sneak with dex, a scholar or an artificer with int, a priest or a tracker with wis, a courtier or a demagogue with cha. A caster who fights without weapons never leads with str" },
     spheres: { type: "array", items: { type: "object", additionalProperties: false, required: ["sphere", "rating"], properties: { sphere: { enum: [...SPHERES] }, rating: { type: "integer", description: "1 to 5, within the rank's limit" } } } },
     tricks: {
       type: "array",

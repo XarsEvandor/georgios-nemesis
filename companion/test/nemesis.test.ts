@@ -106,7 +106,7 @@ describe("world rules", () => {
     const s = { hp: 1000, ac: 20, cr: 20, size: "med", speed: { walk: 30 }, scores: { str: 10, dex: 10, con: 10, int: 20, wis: 10, cha: 10 }, saves: [], attacksPerRound: 0, attacks: [], powers: [], resistances: [], trickDc: 25 };
     const a = actorData({ id: "m", name: "M", rank: "unranked", static: s, dynamic: { spheres: { Time: 5, Forces: 5 }, tricks: [], worldview: "w" } } as never, { world: "w", img: "i.png", token: "t.webp" }) as any;
     const dyn = a.items.find((i: any) => i.name === "Dynamic Magic");
-    expect(dyn?.system.description.value).toContain("Time 5, Forces 5");
+    expect(dyn?.system.description.value).toContain("Time 5 (5 dice), Forces 5 (5 dice)");
     expect(dyn?.system.description.value).not.toContain("GM, damage a round");
     // Someone built by hand above the ladder carries their own hit and area damage; the sheet lists what each intensity deals.
     const b = actorData({ id: "m", name: "M", rank: "unranked", static: { ...s, hit: 9100, area: 1200 }, dynamic: { spheres: { Time: 5 }, tricks: [] } } as never, { world: "w", img: "i.png", token: "t.webp" }) as any;
