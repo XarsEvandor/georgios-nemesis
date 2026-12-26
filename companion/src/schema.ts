@@ -88,7 +88,7 @@ const obj = (properties: Record<string, Schema>, required: string[] = []): Schem
 const list = (items: Schema, maxItems = 200): Schema => ({ type: "array", items, maxItems });
 
 const ABILITY = { enum: ["str", "dex", "con", "int", "wis", "cha"] };
-const DICE: Schema = obj({ number: { type: "integer", minimum: 0, maximum: 200 }, die: { enum: [4, 6, 8, 10, 12, 20] }, bonus: { type: "integer", minimum: -20, maximum: 500 } }, ["number", "die", "bonus"]);
+const DICE: Schema = obj({ number: { type: "integer", minimum: 0, maximum: 200 }, die: { enum: [4, 6, 8, 10, 12, 20, 100] }, bonus: { type: "integer", minimum: -20, maximum: 1_000 } }, ["number", "die", "bonus"]);
 const SCORE: Schema = { type: "integer", minimum: 1, maximum: 40 };
 
 /** The static kit: a stat block whose numbers come from the balance table. */

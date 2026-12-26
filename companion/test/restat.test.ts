@@ -4,10 +4,10 @@ import { restatHp, restatPerson } from "../src/restat";
 
 const attack = { name: "Horn Butt", kind: "melee", damageType: "piercing", toHit: 13, dice: { number: 3, die: 10, bonus: 6 } };
 
-describe("restat: records onto the ladder of 2026-12-24", () => {
+describe("restat: records onto the ladder of 2026-12-27", () => {
   it("keeps a person's place in their band, and scales the GM's own off-band HP with the band", () => {
-    expect([restatHp(2_500, "veteran", "veteran", false), restatHp(4_100, "veteran", "veteran", false), restatHp(41_000, "general", "general", false)]).toEqual([2_500, 4_100, 32_000]);
-    expect([restatHp(49_000, "captain", "captain", true), restatHp(82_000, "general", "general", true)]).toEqual([49_000, 64_000]);
+    expect([restatHp(2_500, "veteran", "veteran", false), restatHp(4_100, "veteran", "veteran", false), restatHp(32_000, "general", "general", false), restatHp(74_000, "monarch", "monarch", false)]).toEqual([4_500, 5_500, 150_000, 200_000]);
+    expect([restatHp(22_600, "captain", "captain", true), restatHp(64_000, "general", "general", true)]).toEqual([90_000, 300_000]);
     expect(restatHp(340, "soldier", "guard", false)).toBe(160);
   });
 
@@ -29,10 +29,10 @@ describe("restat: records onto the ladder of 2026-12-24", () => {
   it("gives a captain the new hit, keeps to-hit and AC, and leaves a seed's bare HP bare", () => {
     const rec = { id: "c", name: "C", rank: "captain", state: "alive", static: { hp: 11_300, ac: 22, cr: 17, attacksPerRound: 3, attacks: [{ ...attack, toHit: 19 }], powers: [] } };
     const { record, change } = restatPerson(rec);
-    expect([record.static.hp, record.static.ac, record.static.attacks[0].toHit]).toEqual([11_300, 22, 19]);
+    expect([record.static.hp, record.static.ac, record.static.attacks[0].toHit]).toEqual([45_000, 22, 19]); // the middle of the old band is the middle of the new one
     expect(Math.abs(change!.hit[1] - kitFor("captain").damagePerRound)).toBeLessThanOrEqual(4);
     const seed = restatPerson({ id: "gm", name: "Grand Magus", rank: "archmage", state: "alive", static: { hp: 80_000 } });
-    expect(seed.record.static).toEqual({ hp: 70_000 });
+    expect(seed.record.static).toEqual({ hp: 176_000 });
     expect(restatPerson({ id: "d", name: "Dracula", rank: "unranked", state: "alive", static: { hp: 9_999_999 } }).change).toBeUndefined();
   });
 

@@ -2,10 +2,9 @@
  * The balance table: what each rank brings to a fight. Claude never picks these numbers; the
  * generator reads them here, so tuning the game is editing this one table.
  *
- * The ladder (GM, 2026-12-22; DND/Content/magic-math/decisions.md, ladder.md): HP and damage both
- * scale with Blume (x2 per 100). A rank's damage per round is the share of a tank one round of it takes
- * at the start (party at 240 Blume, Blake 2,438 HP): veteran 10%, captain 20%, general 30%, archmage
- * 35%, monarch 45%; villagers, guards and soldiers are fixed. To-hit, AC, DCs and saves never scale.
+ * The ladder (GM, 2026-12-26 and 27; DND/Content/magic-math/decisions.md): every rank has a fixed height and the
+ * party climbs past it. HP and damage are fixed numbers, never set against the party again. To-hit, AC, DCs and
+ * saves never scale.
  */
 
 import type { Card } from "./card";
@@ -49,16 +48,18 @@ export interface RankKit {
    * a shape like the players' (GM, 2026-12-25): one exaggerated peak and one real hole, so the table can look for the weak spot.
    */
   scores: [number, number, number, number, number, number];
-  spheres: { count: [number, number]; max: number };
+  /** `peak`: exactly one Sphere stands at this level, the others below it (GM, 2026-12-26: every monarch has one Level 5 Sphere). */
+  spheres: { count: [number, number]; max: number; peak?: number };
   tricks: [number, number];
   mayBeDynamicOnly: boolean;
 }
 
 /**
- * Set 2026-12-22 (GM). Hits (damagePerRound): villager 5, guard 40, soldier 88, veteran 250, captain 490,
- * general 740, archmage 860, monarch 1,100. A single-target innate power deals one hit; an area power
- * at most AREA_SHARE of it per creature (a third of Kijinko, the softest PC). Lair features and traps have
- * half a PC's round of HP on a veteran and up to two rounds on a monarch, so one PC still breaks them. To-hit, AC, DCs, saves and scores are the 2026-11-19
+ * Set 2026-12-22, raised to the fixed heights 2026-12-27 (GM). Hits (damagePerRound): villager 5, guard 40, soldier 88,
+ * veteran 300, captain 700, general 2,000, archmage 1,900, monarch 2,100. A single-target innate power deals one hit; an
+ * area power AREA_SHARE of it per creature. Lair features and traps kept their HP when the ranks rose: one PC breaks a
+ * veteran's in a swing or two and a monarch's in two or three rounds, and breaking them is how a party beats someone it
+ * can't out-hit. To-hit, AC, DCs, saves and scores are the 2026-11-19
  * values (the villager's kept by the GM: two tanks soak single villagers, it should matter in swarms);
  * the guard sits between villager and soldier and keeps one innate power (the watch, thugs, priests
  * and mages of the fight books had one as soldiers).
@@ -68,11 +69,11 @@ export const KITS: Record<Rank, Omit<RankKit, "rank" | "hp" | "blume">> = {
   villager: { cr: 5, ac: 15, toHit: 10, attacksPerRound: 1, damagePerRound: 5, dc: 16, powers: 0, powerDamage: 0, recharge: 6, edges: [0, 0], edgeSource: { hp: 0, ac: 0 }, saves: { count: 1, bonus: 6 }, scores: [16, 14, 12, 10, 10, 8], spheres: { count: [1, 1], max: 2 }, tricks: [1, 1], mayBeDynamicOnly: false },
   guard: { cr: 4, ac: 16, toHit: 11, attacksPerRound: 2, damagePerRound: 40, dc: 17, powers: 1, powerDamage: 40, recharge: 6, edges: [0, 0], edgeSource: { hp: 0, ac: 0 }, saves: { count: 1, bonus: 7 }, scores: [17, 15, 12, 10, 10, 8], spheres: { count: [1, 1], max: 2 }, tricks: [1, 1], mayBeDynamicOnly: false },
   soldier: { cr: 9, ac: 18, toHit: 13, attacksPerRound: 2, damagePerRound: 88, dc: 19, powers: 1, powerDamage: 88, recharge: 6, edges: [0, 0], edgeSource: { hp: 0, ac: 0 }, saves: { count: 2, bonus: 8 }, scores: [18, 16, 13, 11, 11, 9], spheres: { count: [1, 2], max: 2 }, tricks: [2, 2], mayBeDynamicOnly: false },
-  veteran: { cr: 13, ac: 20, toHit: 16, attacksPerRound: 2, damagePerRound: 250, dc: 22, powers: 1, powerDamage: 250, recharge: 5, edges: [0, 1], edgeSource: { hp: 1300, ac: 15 }, saves: { count: 2, bonus: 10 }, scores: [28, 18, 14, 12, 12, 8], spheres: { count: [2, 2], max: 3 }, tricks: [3, 3], mayBeDynamicOnly: false },
-  captain: { cr: 17, ac: 22, toHit: 19, attacksPerRound: 3, damagePerRound: 490, dc: 25, powers: 2, powerDamage: 490, recharge: 5, edges: [1, 1], edgeSource: { hp: 2000, ac: 17 }, saves: { count: 3, bonus: 12 }, scores: [34, 20, 15, 13, 13, 8], spheres: { count: [2, 3], max: 3 }, tricks: [3, 4], mayBeDynamicOnly: false },
-  general: { cr: 22, ac: 24, toHit: 22, attacksPerRound: 3, damagePerRound: 740, dc: 28, powers: 2, powerDamage: 740, recharge: 5, edges: [2, 2], edgeSource: { hp: 5000, ac: 19 }, saves: { count: 4, bonus: 14 }, scores: [36, 22, 16, 14, 14, 8], spheres: { count: [3, 3], max: 4 }, tricks: [3, 4], mayBeDynamicOnly: false },
-  archmage: { cr: 26, ac: 22, toHit: 20, attacksPerRound: 2, damagePerRound: 860, dc: 30, powers: 2, powerDamage: 860, recharge: 5, edges: [2, 3], edgeSource: { hp: 7200, ac: 18 }, saves: { count: 4, bonus: 16 }, scores: [38, 22, 16, 14, 14, 8], spheres: { count: [3, 4], max: 5 }, tricks: [4, 4], mayBeDynamicOnly: true },
-  monarch: { cr: 26, ac: 25, toHit: 22, attacksPerRound: 3, damagePerRound: 1100, dc: 28, powers: 2, powerDamage: 1100, recharge: 5, edges: [2, 3], edgeSource: { hp: 7200, ac: 20 }, saves: { count: 4, bonus: 15 }, scores: [40, 24, 18, 16, 16, 8], spheres: { count: [2, 3], max: 4 }, tricks: [3, 4], mayBeDynamicOnly: false },
+  veteran: { cr: 13, ac: 20, toHit: 16, attacksPerRound: 2, damagePerRound: 300, dc: 22, powers: 1, powerDamage: 300, recharge: 5, edges: [0, 1], edgeSource: { hp: 1300, ac: 15 }, saves: { count: 2, bonus: 10 }, scores: [28, 18, 14, 12, 12, 8], spheres: { count: [2, 2], max: 3 }, tricks: [3, 3], mayBeDynamicOnly: false },
+  captain: { cr: 17, ac: 22, toHit: 19, attacksPerRound: 3, damagePerRound: 700, dc: 25, powers: 2, powerDamage: 700, recharge: 5, edges: [1, 1], edgeSource: { hp: 2000, ac: 17 }, saves: { count: 3, bonus: 12 }, scores: [34, 20, 15, 13, 13, 8], spheres: { count: [2, 3], max: 3 }, tricks: [3, 4], mayBeDynamicOnly: false },
+  general: { cr: 22, ac: 24, toHit: 22, attacksPerRound: 3, damagePerRound: 2000, dc: 28, powers: 2, powerDamage: 2000, recharge: 5, edges: [2, 2], edgeSource: { hp: 5000, ac: 19 }, saves: { count: 4, bonus: 14 }, scores: [36, 22, 16, 14, 14, 8], spheres: { count: [3, 3], max: 4 }, tricks: [3, 4], mayBeDynamicOnly: false },
+  archmage: { cr: 26, ac: 22, toHit: 20, attacksPerRound: 2, damagePerRound: 1900, dc: 30, powers: 2, powerDamage: 1900, recharge: 5, edges: [2, 3], edgeSource: { hp: 7200, ac: 18 }, saves: { count: 4, bonus: 16 }, scores: [38, 22, 16, 14, 14, 8], spheres: { count: [3, 4], max: 5 }, tricks: [4, 4], mayBeDynamicOnly: true },
+  monarch: { cr: 26, ac: 25, toHit: 22, attacksPerRound: 3, damagePerRound: 2100, dc: 28, powers: 2, powerDamage: 2100, recharge: 5, edges: [2, 3], edgeSource: { hp: 7200, ac: 20 }, saves: { count: 4, bonus: 15 }, scores: [40, 24, 18, 16, 16, 8], spheres: { count: [2, 3], max: 5, peak: 5 }, tricks: [3, 4], mayBeDynamicOnly: false },
 };
 
 /**
@@ -92,7 +93,7 @@ export const SIZE_REACH: Record<(typeof SIZES)[number], string> = {
   Cataclysm: "a district or a landscape",
 };
 
-/** Area damage cap per creature, as a share of the caster's hit: a third of the softest PC (Kijinko). */
+/** Area damage per creature, as a share of the caster's hit. */
 export const AREA_SHARE = 0.2;
 /** Damage of an edge that hurts (a trap, a lair feature), as a share of the rank's hit. */
 export const EDGE_SHARE = 0.15;
@@ -107,7 +108,7 @@ export function kitFor(rank: Rank): RankKit {
 export function kitText(k: RankKit): string {
   return [
     `A ${k.rank} has ${k.hp[0].toLocaleString("en")} to ${k.hp[1].toLocaleString("en")} HP and ${k.blume[0]} to ${k.blume[1]} Blume.`,
-    `Dynamic magic: ${k.spheres.count[0] === k.spheres.count[1] ? k.spheres.count[0] : `${k.spheres.count[0]} to ${k.spheres.count[1]}`} Sphere(s), each rated 1 to ${k.spheres.max}; ${k.tricks[0] === k.tricks[1] ? k.tricks[0] : `${k.tricks[0]} to ${k.tricks[1]}`} signature working(s), each with a size and an intensity (Minor, Moderate, Major, Massive, Ruinous) no higher than its Sphere rating (Minor 1 .. Ruinous 5).`,
+    `Dynamic magic: ${k.spheres.count[0] === k.spheres.count[1] ? k.spheres.count[0] : `${k.spheres.count[0]} to ${k.spheres.count[1]}`} Sphere(s), each rated 1 to ${k.spheres.max}${k.spheres.peak ? `, exactly one of them at ${k.spheres.peak}` : ""}; ${k.tricks[0] === k.tricks[1] ? k.tricks[0] : `${k.tricks[0]} to ${k.tricks[1]}`} signature working(s), each with a size and an intensity (Minor, Moderate, Major, Massive, Ruinous) no higher than its Sphere rating (Minor 1 .. Ruinous 5).`,
     k.mayBeDynamicOnly ? "They may fight with dynamic magic alone (then give no attacks and no innate powers)." : `One to three attacks (weapons or natural); they make ${k.attacksPerRound} a round.`,
     k.rank === "guard"
       ? "Some guards have one innate power that calls for a saving throw (a priest's rite, an alchemist's flask); most have none: give one only when who they are calls for it."
@@ -119,10 +120,14 @@ export function kitText(k: RankKit): string {
 
 const avgDie = (d: number) => (d + 1) / 2;
 
+/** The most dice of one kind worth rolling; a bigger blow is rolled in d100s (a general's 2,000 is 24d100 + 788, not 218d10). */
+const MOST_DICE = 100;
+
 /** Dice that average close to `target`: about 60% from dice, the rest a flat bonus. */
 export function diceFor(target: number, die = 10): Dice {
   if (target <= 0) return { number: 0, die, bonus: 0 };
   const number = Math.max(1, Math.round((target * 0.6) / avgDie(die)));
+  if (number > MOST_DICE && die < 100) return diceFor(target, 100);
   return { number, die, bonus: Math.max(0, Math.round(target - number * avgDie(die))) };
 }
 

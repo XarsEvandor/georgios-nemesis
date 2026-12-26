@@ -213,6 +213,8 @@ export function cardProblems(card: Card, kit: RankKit): string[] {
     seen.add(s.sphere);
     if (!Number.isInteger(s.rating) || s.rating < 1 || s.rating > kit.spheres.max) errs.push(`spheres: ${s.sphere} ${s.rating} is outside 1 to ${kit.spheres.max} for a ${kit.rank}`);
   }
+  const { peak } = kit.spheres;
+  if (peak && card.spheres.filter((s) => s.rating === peak).length !== 1) errs.push(`spheres: a ${kit.rank} has exactly one Sphere at ${peak}`);
   const [tmin, tmax] = kit.tricks;
   if (card.tricks.length < tmin || card.tricks.length > tmax) errs.push(`tricks: a ${kit.rank} has ${tmin} to ${tmax} workings, not ${card.tricks.length}`);
   for (const t of card.tricks) {

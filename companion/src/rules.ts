@@ -4,13 +4,10 @@
  *
  * The ladder (GM, 2026-12-22; DND/Content/magic-math/decisions.md and ladder.md): HP = D&D sheet HP x
  * 2^(Blume/100), so every 100 Blume doubles HP and damage. Villagers (farmers included), guards and
- * soldiers are Ogeia's people and keep fixed numbers: villagers at most 40 HP. From veteran up a rank is
- * placed against the party (240 bound Blume at the start, x5.3): a veteran falls in a third of a party
- * round, a captain in one, a general in 2.5, an archmage in 4, a monarch in 5. The party's round is the GM's
- * measure of 2026-12-23 (55% of everyone's best round; 2,000 x5.3 day to day). From general up the bands come from
- * fights played out with the tanks' own mitigation and everyone's HP simply x5.3, no doubled tanks (2026-12-24,
- * DND/Content/magic-math/ranks.py). Species move a creature
- * up or down inside its band. Everything above monarch the GM builds by hand ("unranked").
+ * soldiers are Ogeia's people: villagers have at most 40 HP. EVERY rank stands at a fixed height and never rises
+ * with the party (GM, 2026-12-26); the party climbs. The heights of 2026-12-27 were played out against the party's
+ * sheets (DND/Content/magic-math/evaluation-2026-12-25/ladder5.py). A band is its rank's height give or take a tenth.
+ * Species move a creature up or down inside its band. Everything above monarch the GM builds by hand ("unranked").
  */
 
 import { INTENSITIES, RANKS, SIZES } from "./schema";
@@ -22,26 +19,26 @@ export const HP_BANDS: Record<Exclude<Rank, "unranked">, [number, number]> = {
   villager: [10, 40],
   guard: [120, 200],
   soldier: [220, 460],
-  veteran: [2_500, 4_100],
-  captain: [8_600, 14_000],
-  general: [25_000, 39_000],
-  archmage: [42_000, 70_000],
-  monarch: [58_000, 90_000],
+  veteran: [4_500, 5_500],
+  captain: [40_000, 50_000],
+  general: [135_000, 165_000],
+  archmage: [144_000, 176_000],
+  monarch: [180_000, 220_000],
 };
 
 /** HP as it is written on a sheet: tens, and hundreds from ten thousand up. */
 export const roundHp = (hp: number) => (hp >= 10_000 ? Math.round(hp / 100) * 100 : hp >= 100 ? Math.round(hp / 10) * 10 : Math.round(hp));
 
-/** Blume band per rank (every 100 Blume doubles HP, damage and healing). */
+/** Blume band per rank (every 100 Blume doubles HP, damage and healing). From veteran up it rose on 2026-12-27 by as much as the rank's hit did. */
 export const BLUME_BANDS: Record<Exclude<Rank, "unranked">, [number, number]> = {
   villager: [0, 20],
   guard: [30, 50],
   soldier: [53, 83],
-  veteran: [194, 214],
-  captain: [338, 358],
-  general: [414, 434],
-  archmage: [435, 455],
-  monarch: [467, 487],
+  veteran: [220, 240],
+  captain: [390, 410],
+  general: [557, 577],
+  archmage: [549, 569],
+  monarch: [560, 580],
 };
 
 /** A rank's Blume when the record gives none: the middle of its band. */

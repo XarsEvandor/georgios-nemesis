@@ -4,12 +4,13 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { actorData, average, type StatBlock } from "../src/actor";
 import { parseArtgenLine, type ArtRunner } from "../src/art";
-import { buildStatBlock, diceFor, EDGE_SHARE, kitFor, KITS, sizeOf } from "../src/balance";
+import { buildStatBlock, diceFor, EDGE_SHARE, kitFor, KITS, kitText, sizeOf } from "../src/balance";
 import { cardProblems, type Card } from "../src/card";
 import type { ClaudeRunner, StructuredRequest } from "../src/claude";
 import { buildPrompt, generatePerson, rng, rollTables } from "../src/generate";
 import { PortraitQueue } from "../src/portraits";
 import { workingDice } from "../src/rules";
+import { SCHEMAS, validate } from "../src/schema";
 import { nextNotes, REVISE_SYSTEM, revisePrompt } from "../src/reroll";
 import { NemesisServer } from "../src/server";
 import { NemesisStore } from "../src/store";
@@ -80,6 +81,12 @@ describe("balance", () => {
     }
     for (const target of [20, 26.7, 60, 110]) expect(Math.abs(average(diceFor(target)) - target)).toBeLessThanOrEqual(1.5);
     expect(diceFor(0)).toEqual({ number: 0, die: 10, bonus: 0 });
+    // A blow too big for d10s is rolled in d100s, and every rank's biggest blow fits a record (2026-12-27: a general's 218d10 did not).
+    expect([diceFor(700), diceFor(2_000), diceFor(1_000)]).toEqual([{ number: 76, die: 10, bonus: 282 }, { number: 24, die: 100, bonus: 788 }, { number: 12, die: 100, bonus: 394 }]);
+    for (const rank of Object.keys(KITS) as Array<keyof typeof KITS>) {
+      const kit = kitFor(rank), stat = buildStatBlock(card({ powers: [{ name: "Blow", save: "con", effect: "damage", damageType: "fire", area: "one", text: "x" }] }), { ...kit, powers: 1 }, rng(1));
+      expect(validate(SCHEMAS.persons, { id: "p", name: "P", rank, state: "alive", static: stat }), rank).toEqual([]);
+    }
     expect([sizeOf("hill giant"), sizeOf("minotaur"), sizeOf("goblin"), sizeOf("drow")]).toEqual(["huge", "lg", "sm", "med"]);
   });
 
@@ -140,6 +147,13 @@ describe("card rules", () => {
     expect(cardProblems(card({ edges: [{ ...e, name: "Legendary Toll" }] }), kit)).toEqual(['edges: "Legendary Toll" reads as a legendary action or resistance; this game has none']);
     for (const [rank, k] of Object.entries(KITS)) expect(k, rank).not.toHaveProperty("legendary");
   });
+  it("gives every monarch exactly one Sphere at 5, and nobody else but an archmage reaches it (GM, 2026-12-26)", () => {
+    const king = kitFor("monarch"), of = (...r: number[]) => cardProblems(card({ spheres: r.map((rating, i) => ({ sphere: (["Matter", "Forces", "Mind"] as const)[i]!, rating })) }), king).filter((e) => e.startsWith("spheres:"));
+    expect([of(5, 4, 2), of(4, 4, 2), of(5, 5, 2)]).toEqual([[], ["spheres: a monarch has exactly one Sphere at 5"], ["spheres: a monarch has exactly one Sphere at 5"]]);
+    expect(kitText(king)).toContain("each rated 1 to 5, exactly one of them at 5;");
+    expect(kitText(kitFor("general"))).toContain("each rated 1 to 4;");
+    expect((["villager", "guard", "soldier", "veteran", "captain", "general", "archmage", "monarch"] as const).map((r) => kitFor(r).spheres.max)).toEqual([2, 2, 2, 3, 3, 4, 5, 5]);
+  });
   it("accepts a card that fits and names what breaks", () => {
     expect(cardProblems(card(), kit)).toEqual([]);
     const bad = card({
@@ -169,7 +183,7 @@ describe("generator", () => {
     const seeds = rollTables(tables, rng(1));
     expect(seeds).toEqual({ "First Name": "Vorga", Title: "the Tidewall" });
     const prompt = buildPrompt({ req: { faction: "march", rank: "captain", note: "guards the harbour" }, faction: s.get("factions", "march")!, superior: s.get("persons", "king-dimitrios-vi"), homeName: "Narkoc", seeds, lore, names: ["King Dimitrios VI"] });
-    for (const bit of ["Write a captain of the Kingdom of March.", "a Yotunn realm", "its folk are minotaurs; lizardfolk; trolls", "Home town: Narkoc.", "They answer to King Dimitrios VI", "8,600 to 14,000 HP and 338 to 358 Blume", "- First Name: Vorga", "## The GM asks\nguards the harbour", "do not reuse): King Dimitrios VI"]) expect(prompt).toContain(bit);
+    for (const bit of ["Write a captain of the Kingdom of March.", "a Yotunn realm", "its folk are minotaurs; lizardfolk; trolls", "Home town: Narkoc.", "They answer to King Dimitrios VI", "40,000 to 50,000 HP and 390 to 410 Blume", "- First Name: Vorga", "## The GM asks\nguards the harbour", "do not reuse): King Dimitrios VI"]) expect(prompt).toContain(bit);
   });
 
   it("saves a person that passes every check, and builds the actor", async () => {
@@ -199,7 +213,7 @@ describe("generator", () => {
     const trick = Object.values((actor.items as any[])[4].system.activities)[0] as any;
     expect(trick.roll.formula).toBe("2d20"); // Matter 3
     expect((actor.items as any[])[4].system.description.value).toContain("succeeds on 13+");
-    expect((actor.items as any[])[4].system.description.value).toContain(`each creature caught takes 74 damage (15% of the caster's hit); DC ${kit.dc} save`);
+    expect((actor.items as any[])[4].system.description.value).toContain(`each creature caught takes 110 damage (15% of the caster's hit); DC ${kit.dc} save`);
     expect((actor.items as any[])[5].system.description.value).toContain("Personal: changes the caster");
     expect(new Set((actor.items as any[]).map((i) => i._id)).size).toBe(actor.items.length); // stable, unique ids
   });

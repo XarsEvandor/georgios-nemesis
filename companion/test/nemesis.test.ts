@@ -45,7 +45,7 @@ const seed: Seed = {
   id: "session-1",
   persons: [
     { id: "king-dimitrios-vi", wants: ["A greater kingdom"] },
-    { id: "grand-magus", name: "Grand Magus", rank: "archmage", faction: "march", superior: "king-dimitrios-vi", static: { hp: 64_000 }, dynamic: { spheres: { Time: 5, Forces: 5, Correspondence: 4 }, only: true }, state: "alive" },
+    { id: "grand-magus", name: "Grand Magus", rank: "archmage", faction: "march", superior: "king-dimitrios-vi", static: { hp: 150_000 }, dynamic: { spheres: { Time: 5, Forces: 5, Correspondence: 4 }, only: true }, state: "alive" },
     { id: "alice", name: "Alice", species: "scaled folk", rank: "villager", faction: "march", home: 119, relationships: [{ kind: "spouse", with: "drogo" }], memory: [{ when: "session 1", text: "Found the party at the docks" }], state: "alive" },
     { id: "dracula", name: "Dracula", rank: "unranked", flags: { plotLocked: true }, gmNotes: ["secret"], state: "alive" },
   ],
@@ -77,22 +77,19 @@ describe("schema", () => {
 });
 
 describe("world rules", () => {
-  it("keeps HP inside the GM's ladder (villagers at most 40, a guard between villager and soldier, a monarch about 5 rounds)", () => {
+  it("keeps HP inside the GM's ladder: fixed heights, the party climbs (GM, 2026-12-27)", () => {
     expect(HP_BANDS.villager).toEqual([10, 40]);
     expect(HP_BANDS.guard).toEqual([120, 200]);
     expect(HP_BANDS.soldier).toEqual([220, 460]);
-    expect(HP_BANDS.archmage).toEqual([42_000, 70_000]);
-    // The GM's targets: rounds to fall to the party's round at 240 Blume (2,000 x5.3 day to day).
-    const rounds = (rank: "veteran" | "captain" | "general" | "archmage" | "monarch", base: number) => (HP_BANDS[rank][0] + HP_BANDS[rank][1]) / 2 / (base * 2 ** 2.4);
-    expect(rounds("veteran", 2_000)).toBeCloseTo(0.3, 1);
-    expect(rounds("captain", 2_000)).toBeCloseTo(1, 0);
-    // From general up: the HP that takes 2.5, 4 and 5 rounds when the fight is played out (magic-math/ranks.py, 2026-12-24).
-    const middle = (rank: "general" | "archmage" | "monarch") => (HP_BANDS[rank][0] + HP_BANDS[rank][1]) / 2;
-    expect([middle("general"), middle("archmage"), middle("monarch")]).toEqual([32_000, 56_000, 74_000]);
+    // The heights the GM approved, each in the middle of its band, with what one round of theirs deals.
+    const height = (rank: "veteran" | "captain" | "general" | "archmage" | "monarch") => [(HP_BANDS[rank][0] + HP_BANDS[rank][1]) / 2, kitFor(rank).damagePerRound, kitFor(rank).powerDamage];
+    expect([height("veteran"), height("captain"), height("general"), height("archmage"), height("monarch")]).toEqual([[5_000, 300, 300], [45_000, 700, 700], [150_000, 2_000, 2_000], [160_000, 1_900, 1_900], [200_000, 2_100, 2_100]]);
+    // Georgios' Loot reads the class off HP: a veteran stays under its captain line of 6,000.
+    expect(HP_BANDS.veteran[1]).toBeLessThan(6_000);
     expect(personRules({ rank: "villager", static: { hp: 25 } })).toEqual([]);
     expect(personRules({ rank: "villager", static: { hp: 45 } })[0]).toMatch(/a villager has 10 to 40 HP, not 45/);
     expect(personRules({ rank: "captain", static: { hp: 16_500, offBand: "GM: the muscle of the host, tougher than his general" } })).toEqual([]);
-    expect(personRules({ rank: "captain", static: { hp: 16_500, offBand: " " } })[0]).toMatch(/a captain has 8,600 to 14,000 HP/);
+    expect(personRules({ rank: "captain", static: { hp: 16_500, offBand: " " } })[0]).toMatch(/a captain has 40,000 to 50,000 HP/);
     expect(personRules({ rank: "unranked", static: { hp: 9_999_999 } })).toEqual([]);
   });
   it("makes a sheet without numbers for someone the GM keeps that way", () => {
@@ -123,18 +120,20 @@ describe("world rules", () => {
     const t = (intensity: string) => ({ dynamic: { spheres: { Forces: 3 }, tricks: [{ name: "Gust", sphere: "Forces", size: "Area", intensity }] } });
     expect(personRules(t("Major"))).toEqual([]);
     expect(personRules(t("Massive"))).toEqual(["$.dynamic.tricks[0]: Forces 3 reaches Major at most, not Massive"]);
-    // Each creature caught takes a share of the caster's hit; a monarch's Major trick stays under a third of Kijinko (676 HP).
-    expect(kitFor("monarch").damagePerRound).toBe(1_100);
+    // Each creature caught takes a share of the caster's hit; a monarch's Major trick stays under a third of Kijinko (128 HP on the sheet) once the party has grown into that fight.
+    expect(kitFor("monarch").damagePerRound * 0.2).toBeLessThan((128 * 2 ** 3.4) / 3);
     expect(trickGuide("Area", "Major", 28, 1_100)).toContain("each creature caught takes 220 damage (20% of the caster's hit); DC 28 save");
     expect(trickGuide("Environment", "Massive", 28, 1_100)).toContain("Cast only through a build-up the table can see.");
     expect(trickGuide("Personal", "Major", 28, 1_100)).toBe("Personal: changes the caster (armour, speed, a second shape); no area damage.");
     // A single-target power deals one hit; an area power a fifth of it per creature; half when damage is not its main effect.
     const captain = kitFor("captain");
-    expect([powerAvg({ effect: "damage", area: "one" }, captain), powerAvg({ effect: "damage", area: "cone" }, captain), powerAvg({ effect: "push", area: "one" }, captain)]).toEqual([490, 98, 245]);
-    expect(casterHit(undefined, "general")).toBe(740);
+    expect([powerAvg({ effect: "damage", area: "one" }, captain), powerAvg({ effect: "damage", area: "cone" }, captain), powerAvg({ effect: "push", area: "one" }, captain)]).toEqual([700, 140, 350]);
+    expect(casterHit(undefined, "general")).toBe(2_000);
     expect([roundUp2(264), roundUp2(1_585), roundUp2(17_681), roundUp2(77)]).toEqual([270, 1_600, 18_000, 77]);
     // Every rank carries a Blume band; a record without its own Blume shows the band's middle to the GM.
-    expect([BLUME_BANDS.villager, BLUME_BANDS.monarch, rankBlume("guard"), rankBlume("unranked")]).toEqual([[0, 20], [467, 487], 40, undefined]);
+    expect([BLUME_BANDS.villager, BLUME_BANDS.monarch, rankBlume("guard"), rankBlume("unranked")]).toEqual([[0, 20], [560, 580], 40, undefined]);
+    // From general up a rank's Blume and its hit tell the same story: 40 on the sheet, doubled every 100 Blume.
+    for (const rank of ["general", "archmage", "monarch"] as const) expect(Math.abs((40 * 2 ** (rankBlume(rank)! / 100)) / kitFor(rank).damagePerRound - 1), rank).toBeLessThan(0.03);
     expect(blumeHtml(477)).toContain("GM: Blume 477");
   });
 
@@ -206,12 +205,12 @@ describe("board", () => {
   it("shows March with its king and archmage, its people, and the plot characters outside", async () => {
     const s = await freshStore();
     await applySeed(s, seed);
-    await s.put("persons", { id: "captain-vorn", name: "Captain Vorn", rank: "captain", faction: "march", superior: "grand-magus", static: { hp: 11_000 }, state: "alive" });
+    await s.put("persons", { id: "captain-vorn", name: "Captain Vorn", rank: "captain", faction: "march", superior: "grand-magus", static: { hp: 45_000 }, state: "alive" });
     const b = buildBoard(s, atlasOf(world(), { source: "map-maker", mapMakerWorld: "testland" }));
     const march = b.factions[0]!;
     expect(march.name).toBe("Kingdom of March");
     expect(march.ruler?.name).toBe("King Dimitrios VI");
-    expect(march.archmages.map((m) => [m.name, m.hp, m.dynamicOnly, m.spheres.map((x) => `${x.sphere} ${x.rating}`)])).toEqual([["Grand Magus", 64_000, true, ["Forces 5", "Time 5", "Correspondence 4"]]]);
+    expect(march.archmages.map((m) => [m.name, m.hp, m.dynamicOnly, m.spheres.map((x) => `${x.sphere} ${x.rating}`)])).toEqual([["Grand Magus", 150_000, true, ["Forces 5", "Time 5", "Correspondence 4"]]]);
     expect(march.archmages[0]!.superior).toEqual({ id: "king-dimitrios-vi", name: "King Dimitrios VI" });
     expect(march.chain.map((n) => n.person.name)).toEqual(["Captain Vorn"]);
     expect(march.people.map((p) => [p.name, p.home?.name, p.memory.length])).toEqual([["Alice", "Narkoc", 1]]);
@@ -249,7 +248,7 @@ describe("Foundry board HTML", () => {
     expect(pane).toMatch(/King Dimitrios VI <span class="gn-rank">Rank\.monarch<\/span>/);
     expect(pane).toMatch(/Grand Magus <span class="gn-rank">Rank\.archmage<\/span>/);
     expect(pane).toContain("Forces 5 · Time 5 · Correspondence 4 · <em>DynamicOnly</em>");
-    expect(pane).toContain("Hp(64,000)");
+    expect(pane).toContain("Hp(150,000)");
     expect(pane).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
     expect(pane).not.toContain("<script>");
     expect(pane.match(/data-uuid="JournalEntry\.abc"/g)).toHaveLength(1);
